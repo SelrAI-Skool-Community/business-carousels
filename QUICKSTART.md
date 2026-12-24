@@ -9,7 +9,7 @@ Same skill, same steps everywhere. Only the install route differs. Pick yours.
 **Option B: install it as a custom skill** If you were given a `business-carousels.zip` file:
 
 1. Settings > Capabilities: turn on **Code execution and file creation**. On Team or Enterprise plans an owner enables Skills for the organisation.
-2. Open **Customize > Skills**, click **+**, then **Create skill > Upload a skill**, and upload the ZIP without unzipping it.
+2. Click **Plugins** in the sidebar, then **Add > Upload plugin**, and upload the ZIP without unzipping it. If you still see **Customize** instead, open **Customize > Skills**, click **+**, then **Create skill > Upload a skill**.
 3. Start a chat: "Use the business-carousels skill. Here's my source and brand."
 
 Claude plans, writes and builds layouts, diagrams and charts in HTML or SVG, and can work with photos you upload. It does not generate photos itself; for photoreal scenes it will give you a complete prompt to use in an image tool, unless your session has an image tool connected.

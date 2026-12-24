@@ -427,7 +427,7 @@ def browser_command(browser, profile, args):
 def _browser(browser, args, timeout=60):
     profile = tempfile.mkdtemp(prefix="slides-profile-")
     try:
-        return subprocess.run(browser_command(browser, profile, args), capture_output=True, text=True, timeout=timeout)
+        return subprocess.run(browser_command(browser, profile, args), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     finally:
         shutil.rmtree(profile, ignore_errors=True)
 
@@ -568,7 +568,7 @@ def finalise(files, project, name, platform_name, dry_run=False, log=print):
         raise Stop("The same file is listed twice. Give each slide once, in posting order.")
     if any(s.parent == final.resolve() for s in sources):
         raise Stop(f"These files are already in {final}. Give the approved files from where they were made.")
-    existing = sorted(p for p in final.iterdir() if p.is_file()) if final.is_dir() else []
+    existing = sorted(p for p in final.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_TYPES) if final.is_dir() else []
     if sorted(existing) == sorted(targets) and all(same_bytes(s, t) for s, t in zip(sources, targets)):
         log(f"Unchanged: {final} already holds exactly these {len(targets)} slide(s). Nothing was written or moved.")
         return targets
@@ -644,6 +644,12 @@ def main(argv=None):
                 raise Stop(f"{folder} is not a folder.")
             files = numbered(folder)
             problems = check_images(files, args.platform)
+            loose = sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_TYPES and p not in files)
+            if loose:
+                problems.append(f"Not checked, because the name does not start with a slide number like 03-: {', '.join(loose)}. Rename or move them, then check again.")
+            numbers = [int(re.match(r"\d+", p.name).group()) for p in files]
+            if len(set(numbers)) != len(numbers):
+                problems.append("Two slides share a number, so the posting order is not clear. Give each slide its own number.")
             if problems:
                 print("Not ready to post:")
                 for p in problems:

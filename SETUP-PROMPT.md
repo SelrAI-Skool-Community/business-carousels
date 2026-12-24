@@ -21,7 +21,7 @@ This is a skill-only kit: the kit's `skills/business-carousels` folder is copied
 - **Never write through a link, and never copy from one.** Stop if the kit folder, or a folder above it inside the home folder, is a symbolic link or a Windows junction, or if anything inside the kit folder is one. Stop too if `<skill folder>/business-carousels`, the skill folder itself, a folder above them inside the home folder (for example `~/.claude`), or anything inside the skill's folder is a link.
 - **An earlier install of this skill is refreshed, never deleted.** If `<skill folder>/business-carousels` is already there and is this skill, the kit's copy is copied over it: the skill's own files are brought up to date and anything the attendee added inside it is kept. If any file the attendee had in it differs from the kit's copy of that file (they edited the skill, or it is an older release), the whole earlier folder is first saved to `~/.loup/installed/business-carousels.previous-<date and time>` (Windows `$HOME\.loup\installed\...`), beside Loup's folders and outside the skill folder, so the agent never loads the skill twice. That saved copy is never deleted. Nothing else under `~/.loup` is written.
 - If `<skill folder>/business-carousels` is there but is a file, or a folder that is not this skill, stop and tell the attendee you found something there that is not this skill. Never overlay or delete it. Stop too, before copying anything, if it holds a file where the skill has a folder or a folder where the skill has a file: the copy never replaces one with the other.
-- `.git` and the attendee-owned names `.env`, `secrets`, `memory`, `.state` and `agents.json` are never copied, so nothing of the attendee's by those names is overwritten.
+- `.git` and the attendee-owned names `.env`, `secrets`, `memory`, `.state` and `agents.json` are never copied, so nothing of the attendee's by those names is overwritten. They stay where they are and are left out of the saved earlier copy.
 - There is no older home to move: earlier versions of this setup used a temporary download that they deleted, and copied the same skill folder to the same place.
 
 Put the kit folder's full path in place of `<kit folder>` (in Git Bash, write it with forward slashes, for example `/c/Users/sam/...`). The block prints a `STOP:` line and ends with an error (exit 1), having written nothing after that point, if the kit folder is missing, is not this kit, is reached through a link or holds one; if the skill folder, a folder above it or anything inside the skill's folder is a link; if something that is not this skill is in the way, or a file sits where the skill has a folder (or the other way round); or if saving the earlier copy or any step of the copy fails.
@@ -45,7 +45,7 @@ is_this_skill() {
 # linked PATH: PATH, a folder above it inside the home folder, or anything inside it is a link
 linked() {
   p="$1"
-  while [ "$p" != "$HOME" ] && [ "$p" != "/" ] && [ -n "$p" ]; do
+  while [ "$p" != "$HOME" ] && [ "$p" != "/" ] && [ "$p" != "." ] && [ -n "$p" ]; do
     [ -L "$p" ] && return 0
     p="$(dirname "$p")"
   done
@@ -54,7 +54,7 @@ linked() {
 # above_linked PATH: PATH or a folder above it inside the home folder is a link
 above_linked() {
   p="$1"
-  while [ "$p" != "$HOME" ] && [ "$p" != "/" ] && [ -n "$p" ]; do
+  while [ "$p" != "$HOME" ] && [ "$p" != "/" ] && [ "$p" != "." ] && [ -n "$p" ]; do
     [ -L "$p" ] && return 0
     p="$(dirname "$p")"
   done
@@ -95,7 +95,7 @@ if [ -e "$DEST" ]; then
   [ -z "$C" ] || { echo "STOP: $DEST/$C is a file where the skill has a folder, or a folder where the skill has a file. Left alone; nothing was copied." >&2; exit 1; }
   if edited "$DEST"; then
     if linked "$SAVED"; then echo "STOP: $SAVED, or a folder above it, is a link. Not writing through it." >&2; exit 1; fi
-    mkdir -p "$HOME/.loup/installed" && cp -R "$DEST" "$SAVED" || { echo "STOP: could not save the earlier copy to $SAVED" >&2; exit 1; }
+    mkdir -p "$HOME/.loup/installed" && cp -R "$DEST" "$SAVED" && find "$SAVED" \( -name .env -o -name secrets -o -name memory -o -name .state -o -name agents.json \) -prune -exec rm -rf {} + || { echo "STOP: could not save the earlier copy to $SAVED" >&2; exit 1; }
     echo "SAVED: the earlier copy, with its changes, to $SAVED"
   fi
 fi
@@ -209,6 +209,7 @@ if (Test-Path -LiteralPath $Dest) {
     try {
       New-Item -ItemType Directory -Force "$HOME\.loup\installed" -ErrorAction Stop | Out-Null
       Copy-Item -LiteralPath $Dest -Destination $Saved -Recurse -ErrorAction Stop
+      foreach ($Own in @(Get-ChildItem -LiteralPath $Saved -Recurse -Force -ErrorAction Stop | Where-Object { $Protected -contains $_.Name } | Sort-Object { $_.FullName.Length } -Descending)) { Remove-Item -LiteralPath $Own.FullName -Recurse -Force -ErrorAction Stop }
     } catch { Write-Host "STOP: could not save the earlier copy to ${Saved}: $($_.Exception.Message)"; exit 1 }
     Write-Host "SAVED: the earlier copy, with its changes, to $Saved"
   }
@@ -221,7 +222,7 @@ $global:LASTEXITCODE = 0
 Write-Host "COPIED: the business-carousels skill to $Dest"
 ```
 
-- A `STOP:` line means the block stopped there. Show it to the attendee in plain English and fix the cause before going on; never skip it. For a folder that is not this skill, or a link, change nothing and ask the attendee what that folder is.
+- A `STOP:` line means the block stopped there. Show it to the attendee in plain English and fix the cause before going on; never skip it. For a folder that is not this skill, a link, or a file or folder in the way, change, move and delete nothing, and ask the attendee what it is.
 - A `SAVED:` line means the earlier copy had changes. Tell the attendee in one plain line where it is, that the new copy is now in use, and that they can delete the saved one once they have checked nothing of theirs is in it.
 
 ## 2. Prove it landed
