@@ -48,6 +48,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 PLATFORMS = {
@@ -112,6 +113,43 @@ def image_size(path):
     return None
 
 
+def whole_image(path):
+    """True if the file holds its whole picture. An export or download that was cut
+    off still has a header with the right size, so the size alone does not show it."""
+    data = Path(path).read_bytes()
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        pos, pixels = 8, zlib.decompressobj()
+        while pos + 12 <= len(data):
+            length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+            if pos + 12 + length > len(data):
+                return False
+            if kind == b"IEND":
+                return pixels.eof  # the pixel data unpacked right to its end
+            if kind == b"IDAT":
+                try:
+                    pixels.decompress(data[pos + 8:pos + 8 + length], 1 << 26)
+                except zlib.error:
+                    return False
+                if pixels.unconsumed_tail:  # far more pixels than a slide has
+                    return False
+            pos += 12 + length
+        return False
+    if data[:4] == b"RIFF":  # a WebP file starts with its own length
+        return len(data) >= 8 + int.from_bytes(data[4:8], "little")
+    pos = 2  # JPEG: step over the blocks before the picture data, which must reach its end mark
+    while pos + 4 <= len(data) and data[pos] == 0xFF:
+        mark = data[pos + 1]
+        if mark == 0xDA:
+            return data.find(b"\xff\xd9", pos) > 0
+        if mark == 0xFF:
+            pos += 1
+        elif mark in (0xD8, 0x01) or 0xD0 <= mark <= 0xD7:
+            pos += 2
+        else:
+            pos += 2 + struct.unpack(">H", data[pos + 2:pos + 4])[0]
+    return False
+
+
 def platform(name):
     if name not in PLATFORMS:
         raise Stop(f'Unknown platform "{name}". Use one of: {", ".join(PLATFORMS)}.')
@@ -134,7 +172,10 @@ def check_images(paths, platform_name):
         if p.suffix.lower() not in IMAGE_TYPES:
             problems.append(f"{p.name} is not a PNG, JPEG or WebP image.")
             continue
-        size = image_size(p)
+        try:
+            size = image_size(p)
+        except (struct.error, IndexError):  # the file stops part way through its header
+            size = None
         if not size:
             problems.append(f"{p.name} cannot be read as an image.")
         elif size != (w, h):
@@ -142,6 +183,8 @@ def check_images(paths, platform_name):
                 problems.append(f"{p.name} is {size[0]}x{size[1]}: the right shape, but {label} wants {w}x{h}. Export it at that size.")
             else:
                 problems.append(f"{p.name} is {size[0]}x{size[1]}, a different shape from {label} ({w}x{h}); the app would crop it. Remake or re-crop it.")
+        elif not whole_image(p):
+            problems.append(f"{p.name} is cut off: the file stops before the picture ends. Export or save it again.")
     return problems
 
 

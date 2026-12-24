@@ -27,7 +27,8 @@ def png(path, w, h):
 
 def jpeg(path, w, h):
     sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, h, w, 1) + b"\x01\x11\x00"
-    Path(path).write_bytes(b"\xff\xd8" + b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + b"\x00" * 9 + sof + b"\xff\xd9")
+    scan = b"\xff\xda" + struct.pack(">HBBBBBB", 8, 1, 1, 0, 0, 63, 0) + b"\x12\x34" * 8
+    Path(path).write_bytes(b"\xff\xd8" + b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + b"\x00" * 9 + sof + scan + b"\xff\xd9")
 
 
 def webp(path, w, h):
@@ -94,6 +95,23 @@ class Sizes(Base):
         self.assertEqual(len(problems), 2)
         self.assertIn("2.png is 1024x1536, a different shape", problems[0])
         self.assertIn("3.png is 2160x2700: the right shape", problems[1])
+
+    def test_a_cut_off_file_is_never_passed_as_a_slide(self):
+        for make, name in ((png, "1-a.png"), (jpeg, "1-a.jpg"), (webp, "1-a.webp")):
+            make(self.root / name, 1080, 1350)
+            whole = (self.root / name).read_bytes()
+            self.assertEqual(slides.check_images([self.root / name], "instagram-portrait"), [], name)
+            # Every length through the header, then inside the picture data and one byte short.
+            for cut in sorted(set(range(min(64, len(whole)))) | {len(whole) // 2, len(whole) - 12, len(whole) - 1}):
+                with self.subTest(name=name, cut=cut):
+                    (self.root / name).write_bytes(whole[:cut])
+                    problems = slides.check_images([self.root / name], "instagram-portrait")
+                    self.assertEqual(len(problems), 1, problems)
+        png(self.root / "1-a.png", 1080, 1350)
+        header_only = (self.root / "1-a.png").read_bytes()[:24]
+        (self.root / "1-a.png").write_bytes(header_only)
+        self.assertEqual(slides.image_size(self.root / "1-a.png"), (1080, 1350))
+        self.assertIn("1-a.png is cut off", slides.check_images([self.root / "1-a.png"], "instagram-portrait")[0])
 
     def test_slide_limits_per_platform(self):
         files = []
@@ -285,6 +303,24 @@ class Files(Base):
             slides.finalise([project / "trials" / "1.png", project / "trials" / "2.png"], project, "x", "instagram-portrait")
         self.assertIn("2.png is 1024x1536", str(ctx.exception))
         self.assertEqual(snapshot(project), before)
+
+    def test_check_and_finalise_stop_on_a_cut_off_slide_and_change_nothing(self):
+        project = self.root / "proj"
+        (project / "trials").mkdir(parents=True)
+        png(project / "trials" / "1-a.png", 1080, 1350)
+        png(project / "trials" / "2-b.png", 1080, 1350)
+        whole = (project / "trials" / "2-b.png").read_bytes()
+        for cut in (24, len(whole) - 1):
+            with self.subTest(cut=cut):
+                (project / "trials" / "2-b.png").write_bytes(whole[:cut])
+                before = snapshot(project)
+                code, out = run("check", str(project / "trials"), "--platform", "instagram-portrait")
+                self.assertEqual(code, 1)
+                self.assertIn("2-b.png is cut off", out)
+                with self.assertRaises(slides.Stop) as ctx:
+                    slides.finalise([project / "trials" / "1-a.png", project / "trials" / "2-b.png"], project, "x", "instagram-portrait")
+                self.assertIn("2-b.png is cut off", str(ctx.exception))
+                self.assertEqual(snapshot(project), before)
 
     def test_finalise_refuses_duplicates_and_files_already_final(self):
         project = self.root / "proj"

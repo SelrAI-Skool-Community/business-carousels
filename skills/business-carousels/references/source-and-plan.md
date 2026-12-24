@@ -2,7 +2,7 @@
 
 ## Pick the mode
 
-- **Repurpose a source** (reel, carousel, article, transcript). The source already shows what works. Keep its angle; adapt the format.
+- **Repurpose a source** (reel, carousel, article, transcript). The source already shows what works. Keep its angle; adapt the format. If the source is someone else's, keep its facts and ideas, write new wording and a new look, and name the source.
 - **Develop an idea.** Anchor on the user's own words, the specific product or subject, and the benefit they want the reader to get. Research only new factual claims the brief needs.
 - **Revise approved work.** Change only what was asked. See [CTA and revisions](cta-and-revisions.md).
 
@@ -12,11 +12,11 @@ Write a short framing record:
 
 1. **Hook:** the exact opening line or image, and where it appears in the source.
 2. **Recognition anchors:** the person, product, brand or event that makes it instantly familiar.
-3. **Memorable wording:** phrases worth keeping and what each means.
+3. **Memorable wording:** phrases worth keeping and what each means. Keep a phrase word for word only when the source is the person's own or they have permission to reuse it.
 4. **Examples and numbers:** each with its unit, period and source. Note whether it is a source fact or your hypothetical example.
 5. **Qualifications:** anything that changes the meaning if dropped ("reported target, not a completed IPO", "includes a one-off accounting charge").
 6. **Reveal order:** what the reader learns first, next and last, and where the payoff lands.
-7. **Keep / adapt / remove:** default to keep. Valid reasons to change: clarity, format, audience, accuracy. Sounding clever is not a reason.
+7. **Keep / adapt / remove:** for the person's own source, or one they have permission to reuse, default to keep. Valid reasons to change: clarity, format, audience, accuracy. Sounding clever is not a reason. For someone else's source, keep the facts and ideas, write the hook and every line in new words, and name the source.
 
 If the source cannot be opened, plan only from what you could read and name the gap.
 
