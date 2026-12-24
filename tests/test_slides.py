@@ -385,12 +385,17 @@ class CommandLine(Base):
         png(self.root / "01-a.png", 1080, 1350)
         png(self.root / "02-b.png", 1080, 1350)
         (self.root / "01-a.svg").write_text("the drawing slide 1 was made from")
+        (self.root / "._01-a.png").write_bytes(b"a hidden Mac file")
         code, out = run("check", str(self.root), "--platform", "instagram-portrait")
         self.assertEqual(code, 0, out)
         (self.root / "03-c.heic").write_bytes(b"a phone photo")
         code, out = run("check", str(self.root), "--platform", "instagram-portrait")
         self.assertEqual(code, 1)
         self.assertIn("not a PNG, JPEG or WebP image: 03-c.heic.", out)
+        (self.root / "03-c.heic").rename(self.root / "03.heic")
+        code, out = run("check", str(self.root), "--platform", "instagram-portrait")
+        self.assertEqual(code, 1)
+        self.assertIn("not a PNG, JPEG or WebP image: 03.heic.", out)
 
     def test_selftest_without_a_browser_says_what_still_works(self):
         os.environ["CAROUSEL_BROWSER"] = str(self.root / "no-browser")
