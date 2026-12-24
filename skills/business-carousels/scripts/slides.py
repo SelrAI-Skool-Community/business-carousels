@@ -225,6 +225,8 @@ def readable_text(preferred, background):
 
 # ── Plans ───────────────────────────────────────────────────────────────
 SLIDE_KEYS = {"headline", "support", "label", "image", "place", "keyword", "highlight", "note"}
+# A letter or number of a language that puts spaces between words, to find a keyword as a whole word.
+LETTER = "[0-9A-Za-z_\u00C0-\u024F]"
 BRAND_KEYS = {"background", "text", "accent", "font", "font_file", "body_font", "body_font_file", "handle"}
 
 
@@ -266,19 +268,26 @@ def check_plan(plan, base=Path(".")):
         if brand.get(key) and not (base / Path(os.path.expanduser(brand[key]))).is_file():
             errors.append(f"The font file {brand[key]} is not there.")
     for n, s in enumerate(plan["slides"], 1):
+        if isinstance(s, dict):
+            for key in [k for k in s if s[k] is None]:
+                del s[key]  # null means the slide does not have that line
         if not isinstance(s, dict) or not str(s.get("headline", "")).strip():
             errors.append(f'Slide {n} needs a "headline".')
             continue
         for key in s:
             if key not in SLIDE_KEYS:
                 notes.append(f'slide {n}: key "{key}" is not one the renderer reads.')
+        wrong = [key for key in ("headline", "support", "label", "highlight", "keyword") if key in s and not isinstance(s[key], str)]
+        if wrong:
+            errors.append(f"Slide {n}: {', '.join(wrong)} must be words in quotes. Leave out a line the slide does not need.")
+            continue
         if s.get("place", "bottom") not in ("top", "center", "bottom"):
             errors.append(f'Slide {n}: "place" is top, center or bottom.')
         if s.get("image") and not (base / Path(os.path.expanduser(s["image"]))).is_file():
             errors.append(f"Slide {n}: the image {s['image']} is not there.")
         if s.get("highlight") and s["highlight"].lower() not in s["headline"].lower():
             errors.append(f'Slide {n}: the highlight "{s["highlight"]}" is not in its headline.')
-        if s.get("keyword") and s["keyword"].lower() not in (s["headline"] + " " + s.get("support", "")).lower():
+        if s.get("keyword") and not re.search(rf"(?<!{LETTER}){re.escape(s['keyword'])}(?!{LETTER})", s["headline"] + " " + s.get("support", ""), re.IGNORECASE):
             errors.append(f'Slide {n}: the keyword "{s["keyword"]}" is not in its headline or support line.')
         for key in ("headline", "support", "label"):
             if re.search("[–—]", str(s.get(key, ""))):
@@ -314,15 +323,19 @@ FIT_JS = r"""
 document.fonts.ready.then(() => {
   const el = document.getElementById('block');
   const safe = document.getElementById('safe').getBoundingClientRect();
+  const wide = () => [...el.querySelectorAll('div')].some(d => d.scrollWidth > d.clientWidth + 1);
   const over = () => {
     const r = el.getBoundingClientRect();
     if (r.top < safe.top - 1 || r.bottom > safe.bottom + 1) return true;
-    for (const d of el.querySelectorAll('div')) if (d.scrollWidth > d.clientWidth + 1) return true;
-    return false;
+    return wide();
   };
   const set = v => el.style.setProperty('--s', v);
   const min = parseFloat(el.dataset.min);
   let lo = min, hi = 1.15, result = 'ok';
+  // One long word can need a smaller headline than the other text. It shrinks to its own floor, never past it.
+  const wmin = parseFloat(el.dataset.wmin);
+  set(lo);
+  for (let w = 1; wide() && w > wmin;) { w = Math.max(wmin, w - 0.02); el.style.setProperty('--w', w); }
   set(hi);
   if (over()) {
     set(lo);
@@ -345,6 +358,13 @@ document.fonts.ready.then(() => {
       if (hover()) result = 'nohandle';
       else { for (let i = 0; i < 10; i++) { const m = (hlo + hhi) / 2; hset(m); if (hover()) hhi = m; else hlo = m; } hset(hlo); }
     }
+  }
+  // The dark layer over a photo reaches as far as the words do.
+  const scrim = document.getElementById('scrim');
+  if (scrim) {
+    const box = el.getBoundingClientRect(), tall = document.body.clientHeight;
+    const reach = scrim.dataset.place === 'top' ? box.bottom : tall - box.top;
+    scrim.style.setProperty('--t', Math.max(tall * 0.45, reach + 20) + 'px');
   }
   const s = parseFloat(getComputedStyle(el).getPropertyValue('--s'));
   document.title = 'FIT ' + result + ' ' + s.toFixed(3);
@@ -383,7 +403,8 @@ def slide_html(plan, index):
         # A scrim behind the text, so it reads on any photo.
         direction = {"top": "to bottom", "bottom": "to top", "center": "to top"}[place]
         strength = "0.82" if place != "center" else "0.6"
-        scrim = f'<div style="position:absolute;inset:0;background:linear-gradient({direction}, rgba(0,0,0,{strength}) 0%, rgba(0,0,0,0.45) 45%, rgba(0,0,0,0) 75%)"></div>' if place != "center" else '<div style="position:absolute;inset:0;background:rgba(0,0,0,0.5)"></div>'
+        foot = f", linear-gradient(to top, rgba(0,0,0,0.6) {round(110 * u)}px, rgba(0,0,0,0) {round(240 * u)}px)" if place == "top" and b.get("handle") else ""
+        scrim = f'<div style="position:absolute;inset:0;background:linear-gradient({direction}, rgba(0,0,0,{strength}) 0%, rgba(0,0,0,0.6) var(--t,45%), rgba(0,0,0,0) calc(var(--t,45%) + 30%)){foot}" id="scrim" data-place="{place}"></div>' if place != "center" else '<div style="position:absolute;inset:0;background:rgba(0,0,0,0.6)"></div>'
         text = readable_text(b.get("text", "#FFFFFF"), "#1A1A1A")
         accent_text = accent if contrast(accent, "#1A1A1A") >= 3 else text
     else:
@@ -393,7 +414,8 @@ def slide_html(plan, index):
         accent_text = accent if contrast(accent, bg) >= 3 else text
 
     def sized(kind, extra=""):
-        return f"font-size:calc(var(--s) * {BASE[kind] * u:.1f}px);{extra}"
+        size = f"{'var(--w, 1) * ' if kind == 'headline' else ''}{BASE[kind] * u:.1f}px"
+        return f"font-size:calc(var(--s) * {size});{extra}"
 
     headline = html.escape(s["headline"])
     support = html.escape(s.get("support", ""))
@@ -403,12 +425,16 @@ def slide_html(plan, index):
     if s.get("keyword"):
         kw = html.escape(s["keyword"])
         box = (f'<span style="background:{accent};color:{readable_text("#111111", accent)};padding:0 0.18em;'
-               f'border-radius:0.12em;box-decoration-break:clone;-webkit-box-decoration-break:clone">{kw}</span>')
-        pattern = re.compile(re.escape(kw), re.IGNORECASE)
-        headline = pattern.sub(box, headline, count=1) if pattern.search(headline) else headline
-        support = pattern.sub(box, support, count=1) if pattern.search(support) else support
+               f'border-radius:0.12em;box-decoration-break:clone;-webkit-box-decoration-break:clone">{{}}</span>')
+        # Box the whole word as the person wrote it, never part of a word or a tag. The same capitals win.
+        for flags in (0, re.IGNORECASE):
+            pattern = re.compile(rf"(?<!{LETTER})(?<!&)(?<!&#){re.escape(kw)}(?!{LETTER})(?![^<>]*>)", flags)
+            if pattern.search(headline) or pattern.search(support):
+                headline, support = (pattern.sub(lambda m: box.format(m.group(0)), x, count=1) for x in (headline, support))
+                break
     footer_h = round(110 * u) if b.get("handle") else pad
     justify = {"top": "flex-start", "center": "center", "bottom": "flex-end"}[place]
+    least = max(FLOOR[k] / BASE[k] for k in ("headline", "support", "label"))
     smallest = min(FLOOR[k] / BASE[k] for k in ("headline", "support", "label"))
     # A short rule in the brand colour over every headline ties the set together.
     parts = [f'<div style="width:calc(var(--s) * {84*u:.1f}px);height:calc(var(--s) * {10*u:.1f}px);background:{accent};margin-bottom:calc(var(--s) * {34*u:.1f}px)"></div>']
@@ -428,7 +454,7 @@ body {{ position:relative; {backdrop} -webkit-font-smoothing:antialiased; }}
 #safe {{ position:absolute; left:{pad}px; right:{pad}px; top:{pad}px; bottom:{footer_h}px; display:flex; flex-direction:column; justify-content:{justify}; }}
 #block {{ --s:1; }}
 </style></head><body>{scrim}
-<div id="safe"><div id="block" data-min="{max(FLOOR[k] / BASE[k] for k in ("headline", "support", "label")):.3f}">{"".join(parts)}</div></div>
+<div id="safe"><div id="block" data-min="{least:.3f}" data-wmin="{FLOOR["headline"] / BASE["headline"] / least:.3f}">{"".join(parts)}</div></div>
 {handle}
 <script>{FIT_JS}</script></body></html>""", smallest
 

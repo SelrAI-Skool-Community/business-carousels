@@ -12,6 +12,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent.parent / "skills" / "business-carousels" / "scripts" / "slides.py"
 spec = importlib.util.spec_from_file_location("slides", SCRIPT)
@@ -149,6 +150,9 @@ class Plans(Base):
             (self.plan(slides=[{"headline": "Hi", "place": "left"}]), "top, center or bottom"),
             (self.plan(slides=[{"headline": "Hi", "image": "missing.jpg"}]), "missing.jpg is not there"),
             (self.plan(slides=[{"headline": "Comment now", "keyword": "GUIDE"}]), 'keyword "GUIDE" is not in'),
+            (self.plan(slides=[{"headline": "Our guidelines", "keyword": "GUIDE"}]), 'keyword "GUIDE" is not in'),
+            (self.plan(slides=[{"headline": 2026, "support": ["x"]}]), "headline, support must be words in quotes"),
+            (self.plan(slides=[{"headline": None}]), 'needs a "headline"'),
             (self.plan(slides=[{"headline": "Roots in pipes", "highlight": "drains"}]), 'highlight "drains" is not in'),
             (self.plan(brand={"accent": "yellow"}), "must be a colour"),
             (self.plan(brand={"font_file": "nope.ttf"}), "nope.ttf is not there"),
@@ -174,6 +178,22 @@ class Plans(Base):
         self.assertIn("Tom &amp; Jo &lt;b&gt;", page)
         self.assertRegex(page, r"<span style=\"background:#F5C518[^>]*>GUIDE</span>")
         self.assertIn("width:1080px; height:1350px", page)
+
+    def test_the_keyword_box_keeps_the_words_as_written(self):
+        def boxed(**slide):
+            page, _ = slides.slide_html(slides.check_plan(self.plan(slides=[slide]), self.root), 0)
+            return re.findall(r"-webkit-box-decoration-break:clone\">([^<]*)</span>", page), page
+        self.assertEqual(boxed(headline="Are your drains slow?", support="Comment DRAINS", keyword="DRAINS")[0], ["DRAINS"])
+        self.assertEqual(boxed(headline="Are your drains slow?", keyword="DRAINS")[0], ["drains"])
+        self.assertEqual(boxed(headline="Our guidelines", support="Comment guide", keyword="GUIDE")[0], ["guide"])
+        self.assertEqual(boxed(headline="\u8bc4\u8bba\u6307\u5357\u9886\u53d6", keyword="\u6307\u5357")[0], ["\u6307\u5357"])
+        words, page = boxed(headline="Today, pick your STYLE", highlight="Today", keyword="STYLE")
+        self.assertEqual(words, ["STYLE"])
+        self.assertIn('<span style="color:#F5C518">Today</span>', page)
+
+    def test_a_null_line_is_left_out(self):
+        p = slides.check_plan(self.plan(slides=[{"headline": "Hi", "support": None, "label": None, "place": None, "keyword": None}]), self.root)
+        self.assertNotIn("None", slides.slide_html(p, 0)[0])
 
     def test_the_highlight_prints_in_the_brand_colour(self):
         p = slides.check_plan(self.plan(brand={"background": "#0B1F33", "accent": "#F5C518"}, slides=[{"headline": "Your drain keeps blocking. Here's why.", "highlight": "Here's why."}]), self.root)
@@ -398,8 +418,9 @@ class CommandLine(Base):
         self.assertIn("not a PNG, JPEG or WebP image: 03.heic.", out)
 
     def test_selftest_without_a_browser_says_what_still_works(self):
-        os.environ["CAROUSEL_BROWSER"] = str(self.root / "no-browser")
-        self.addCleanup(os.environ.pop, "CAROUSEL_BROWSER", None)
+        env = mock.patch.dict(os.environ, {"CAROUSEL_BROWSER": str(self.root / "no-browser")})
+        env.start()
+        self.addCleanup(env.stop)
         code, out = run("selftest")
         self.assertEqual(code, 2)
         self.assertIn("can still be checked and finalised", out)
@@ -448,6 +469,20 @@ class Render(Base):
             slides.render(long, self.root / "out2", log=lambda *_: None)
         self.assertIn("do not fit", str(ctx.exception))
         self.assertFalse((self.root / "out2").exists())
+
+    def test_a_long_word_shrinks_to_the_stated_smallest_headline(self):
+        plan = slides.check_plan({"name": "word", "slides": [{"headline": "Electroencephalography", "support": "What it shows"}]}, self.root)
+        self.assertEqual(slides.render(plan, self.root / "out", log=lambda *_: None), ["01-word.png"])
+
+    def test_the_dark_layer_reaches_as_far_as_the_words(self):
+        png(self.root / "pale.png", 108, 135)
+        words = {"headline": "Your drain keeps blocking and nobody can tell you why it does", "support": "Tree roots, old clay pipes and wipes. " * 6}
+        for place in ("top", "bottom"):
+            plan = slides.check_plan({"slides": [dict(words, image="pale.png", place=place)]}, self.root)
+            page = self.root / f"{place}.html"
+            page.write_text(slides.slide_html(plan, 0)[0], encoding="utf-8")
+            dom = slides._browser(slides.find_browser(), ["--dump-dom", page.as_uri()]).stdout
+            self.assertGreater(float(re.search(r'style="[^"]*--t: ?([0-9.]+)px', dom).group(1)), 1350 * 0.6)
 
     def test_a_handle_too_long_for_the_slide_saves_nothing(self):
         plan = slides.check_plan({"name": "handle", "brand": {"handle": "@" + "harbourplumbingandgas" * 6},
