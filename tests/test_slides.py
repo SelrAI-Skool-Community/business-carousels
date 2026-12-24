@@ -381,6 +381,17 @@ class CommandLine(Base):
         code, out = run("check", str(self.root / "missing"), "--platform", "instagram-portrait")
         self.assertEqual(code, 2)
 
+    def test_check_names_a_numbered_slide_of_another_kind(self):
+        png(self.root / "01-a.png", 1080, 1350)
+        png(self.root / "02-b.png", 1080, 1350)
+        (self.root / "01-a.svg").write_text("the drawing slide 1 was made from")
+        code, out = run("check", str(self.root), "--platform", "instagram-portrait")
+        self.assertEqual(code, 0, out)
+        (self.root / "03-c.heic").write_bytes(b"a phone photo")
+        code, out = run("check", str(self.root), "--platform", "instagram-portrait")
+        self.assertEqual(code, 1)
+        self.assertIn("not a PNG, JPEG or WebP image: 03-c.heic.", out)
+
     def test_selftest_without_a_browser_says_what_still_works(self):
         os.environ["CAROUSEL_BROWSER"] = str(self.root / "no-browser")
         self.addCleanup(os.environ.pop, "CAROUSEL_BROWSER", None)

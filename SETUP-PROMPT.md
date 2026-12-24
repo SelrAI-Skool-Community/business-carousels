@@ -95,7 +95,7 @@ if [ -e "$DEST" ]; then
   [ -z "$C" ] || { echo "STOP: $DEST/$C is a file where the skill has a folder, or a folder where the skill has a file. Left alone; nothing was copied." >&2; exit 1; }
   if edited "$DEST"; then
     if linked "$SAVED"; then echo "STOP: $SAVED, or a folder above it, is a link. Not writing through it." >&2; exit 1; fi
-    mkdir -p "$HOME/.loup/installed" && cp -R "$DEST" "$SAVED" && find "$SAVED" \( -name .env -o -name secrets -o -name memory -o -name .state -o -name agents.json \) -prune -exec rm -rf {} + || { echo "STOP: could not save the earlier copy to $SAVED" >&2; exit 1; }
+    mkdir -p "$HOME/.loup/installed" && cp -R "$DEST" "$SAVED" && chmod -R u+w "$SAVED" && find "$SAVED" \( -name .env -o -name secrets -o -name memory -o -name .state -o -name agents.json \) -prune -exec rm -rf {} + || { echo "STOP: could not save the earlier copy to $SAVED" >&2; exit 1; }
     echo "SAVED: the earlier copy, with its changes, to $SAVED"
   fi
 fi
@@ -223,7 +223,8 @@ Write-Host "COPIED: the business-carousels skill to $Dest"
 ```
 
 - A `STOP:` line means the block stopped there. Show it to the attendee in plain English and fix the cause before going on; never skip it. For a folder that is not this skill, a link, or a file or folder in the way, change, move and delete nothing, and ask the attendee what it is.
-- A `SAVED:` line means the earlier copy had changes. Tell the attendee in one plain line where it is, that the new copy is now in use, and that they can delete the saved one once they have checked nothing of theirs is in it.
+- A `SAVED:` line means the earlier copy had changes. Tell the attendee in plain words where it is, that the new copy is now in use, and that any change they had made to the skill's own files is no longer in use and is kept only in the saved copy. Their `.env`, `secrets`, `memory`, `.state` and `agents.json` are not in the saved copy; they are only in the skill folder. They can delete the saved one once they have checked nothing of theirs is in it.
+- To go back to the earlier copy, copy what is inside the saved folder over `<skill folder>/business-carousels`, replacing files of the same name, and delete nothing. Never delete, move or swap the skill's folder, to go back or to remove the skill, without first showing the attendee what of theirs is in it: files they added, saved work and the names above are only there.
 
 ## 2. Prove it landed
 

@@ -16,7 +16,7 @@ Write a short framing record:
 4. **Examples and numbers:** each with its unit, period and source. Note whether it is a source fact or your hypothetical example.
 5. **Qualifications:** anything that changes the meaning if dropped ("reported target, not a completed IPO", "includes a one-off accounting charge").
 6. **Reveal order:** what the reader learns first, next and last, and where the payoff lands.
-7. **Keep / adapt / remove:** for the person's own source, or one they have permission to reuse, default to keep. Valid reasons to change: clarity, format, audience, accuracy. Sounding clever is not a reason. For someone else's source, keep the facts and ideas, write the hook and every line in new words, and name the source.
+7. **Keep / adapt / remove:** for the person's own source, or one they have permission to reuse, default to keep. Valid reasons to change: clarity, format, audience, accuracy. Sounding clever is not a reason. For someone else's source, keep the facts and ideas, write the hook and every line in new words, and name the source. Their sentence with the name or number swapped or left blank is still their line.
 
 If the source cannot be opened, plan only from what you could read and name the gap.
 

@@ -68,6 +68,7 @@ BASE = {"headline": 112, "support": 42, "label": 34}
 # The footer handle: 30 pixels, never below the label floor.
 HANDLE_BASE, HANDLE_FLOOR = 30, FLOOR["label"]
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
+OTHER_TYPES = {".heic", ".heif", ".avif", ".gif", ".tif", ".tiff", ".bmp", ".svg", ".pdf"}
 
 
 class Stop(Exception):
@@ -693,6 +694,11 @@ def main(argv=None):
             numbers = [int(re.match(r"\d+", p.name).group()) for p in files]
             if len(set(numbers)) != len(numbers):
                 problems.append("Two slides share a number, so the posting order is not clear. Give each slide its own number.")
+            # A numbered file of another kind is a slide nobody checked, unless that number has a checked slide.
+            other = [(p.name, re.match(r"(\d{1,3})[-_ ]", p.name)) for p in sorted(folder.iterdir()) if p.is_file() and p.suffix.lower() in OTHER_TYPES]
+            other = [name for name, m in other if m and int(m.group(1)) not in numbers]
+            if other:
+                problems.append(f"Not checked, because it is not a PNG, JPEG or WebP image: {', '.join(other)}. Export it as one of those, then check again.")
             if problems:
                 print("Not ready to post:")
                 for p in problems:
