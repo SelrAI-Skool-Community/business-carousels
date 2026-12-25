@@ -7,8 +7,12 @@ import io
 import json
 import os
 import re
+import socket
 import struct
+import sys
 import tempfile
+import threading
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -449,6 +453,11 @@ class CommandLine(Base):
         self.assertIn("--use-mock-keychain", calls[0])
         self.assertIn("--password-store=basic", calls[0])
 
+    def test_the_browser_is_told_to_make_no_background_calls(self):
+        cmd = slides.browser_command("chrome", "/tmp/profile", ["--dump-dom", "file:///x.html"])
+        for flag in ("--disable-background-networking", "--disable-component-update", "--disable-sync"):
+            self.assertIn(flag, cmd)
+
 
 @unittest.skipUnless(slides.find_browser(), "no Chrome, Edge, Chromium or Brave on this computer")
 class Render(Base):
@@ -492,6 +501,32 @@ class Render(Base):
         self.assertIn("handle", str(ctx.exception))
         self.assertIn("too long", str(ctx.exception))
         self.assertFalse((self.root / "out").exists())
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "only on Linux does the browser take its proxy from the environment")
+    def test_a_render_makes_no_background_calls(self):
+        # A stand-in proxy that answers nothing and notes who asked: the browser's updater used to, on every render.
+        seen = []
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(8)
+        self.addCleanup(server.close)
+
+        def note():
+            while True:
+                try:
+                    conn, _ = server.accept()
+                except OSError:
+                    return
+                with conn:
+                    seen.append(conn.recv(200).split(b"\r\n")[0])
+
+        threading.Thread(target=note, daemon=True).start()
+        proxy = f"http://127.0.0.1:{server.getsockname()[1]}"
+        with mock.patch.dict(os.environ, {k: proxy for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY")}):
+            code, out = run("selftest")
+        time.sleep(0.5)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(seen, [])
 
 
 if __name__ == "__main__":

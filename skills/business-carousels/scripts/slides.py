@@ -489,8 +489,10 @@ def find_browser(env=os.environ, exists=os.path.isfile, which=shutil.which, syst
 
 def browser_command(browser, profile, args):
     # The mock keychain and basic password store stop macOS asking for a keychain for the throwaway profile.
+    # A slide is a local page, so the browser's own background calls (its updater and the like) are switched off.
     return [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
             "--use-mock-keychain", "--password-store=basic",
+            "--disable-background-networking", "--disable-component-update", "--disable-sync",
             "--force-device-scale-factor=1", f"--user-data-dir={profile}", "--virtual-time-budget=4000", *args]
 
 

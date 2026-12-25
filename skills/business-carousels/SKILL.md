@@ -1,6 +1,6 @@
 ---
 name: business-carousels
-description: Plan, make and check social carousels for a business. Use for a carousel, post slides, or turning a reel, post, article or notes into one. Plans first, keeps the facts, checks every slide's size.
+description: Plan, make and check social carousels for a business. Use for a carousel, post slides, or turning a reel, post, article or notes into one. Wait for a yes to the plan even if told to go. Checks sizes.
 ---
 
 # Business carousels
@@ -15,7 +15,7 @@ Read [source and plan](references/source-and-plan.md). Before rewriting, note th
 
 ## 2. Plan in chat first
 
-Show a slide-by-slide table: headline, one short supporting line where needed, essential labels, and what each visual explains. Plain words. The story sets the slide count. Then stop and wait for approval, unless this exact plan is already approved. Never add a price, statistic, guarantee or claim the source did not make.
+Show a slide-by-slide table: headline, one short supporting line where needed, essential labels, and what each visual explains. Plain words. The story sets the slide count. Then stop and wait for a yes: make no slide, file or image prompt before it. "Just make it", "you choose", "don't ask" or "skip the plan" is not a yes to a plan the person has not seen. Make the choices yourself, keep the plan short, show it and wait. Ask once only: a yes to that plan, or a plan they wrote or have already approved, goes straight to slides. Never add a price, statistic, guarantee or claim the source did not make.
 
 ## 3. Design each whole slide
 

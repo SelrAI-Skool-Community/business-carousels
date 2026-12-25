@@ -14,7 +14,7 @@ A skill that helps any AI assistant turn an idea, reel, post or article into a c
 
 ## Starting points
 
-Fifteen examples, each showing a different way to make a slide teach. Click one for full size. None of them sets your colours, fonts, people, wording or layout. What each one teaches, and what to watch for, is in the [examples guide](skills/business-carousels/references/examples.md); the prompts behind them are in [example prompts](skills/business-carousels/references/example-prompts.md).
+Fifteen examples, each showing a different way to make a slide teach. Click one to open it at phone size; the full-size copies are in `skills/business-carousels/assets/examples/`. None of them sets your colours, fonts, people, wording or layout. What each one teaches, and what to watch for, is in the [examples guide](skills/business-carousels/references/examples.md); the prompts behind them are in [example prompts](skills/business-carousels/references/example-prompts.md).
 
 **Same brief, two assistants**
 

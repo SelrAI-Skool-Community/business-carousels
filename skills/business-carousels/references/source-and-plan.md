@@ -37,7 +37,7 @@ Rules for the plan:
 - Each slide completes one thought and makes the next swipe feel worth it.
 - Keep the full script or narration in the caption or notes. The slide carries the headline, a short line and labels, not paragraphs.
 - Label hypothetical examples as examples. A creator's reported result is not proof the new author achieved it.
-- Wait for approval. Once approved, the wording is locked unless the user changes it.
+- Wait for approval. "Just make it" or "you choose" is not approval of a plan they have not seen. Once approved, do not ask again; the wording is locked unless the user changes it.
 
 ## Cold-reader test
 

@@ -15,7 +15,7 @@ This file is written to you, the attendee's AI agent (Claude Code or Codex). Fol
 
 ## 1. Copy the skill into the skill folder
 
-This is a skill-only kit: the kit's `skills/business-carousels` folder is copied into the skill folder as `business-carousels`, and nothing else is installed. The rest of the kit folder (the full-size examples, the showcase panels and the chat prompt) stays where it is.
+This is a skill-only kit: the kit's `skills/business-carousels` folder is copied into the skill folder as `business-carousels`, and nothing else is installed. The rest of the kit folder (the phone-size examples, the showcase panels and the chat prompt) stays where it is.
 
 - **A folder is this skill** only if it has `references/source-and-plan.md` and a `SKILL.md` whose frontmatter (between the first two `---` lines) has `name: business-carousels`.
 - **Never write through a link, and never copy from one.** Stop if the kit folder, or a folder above it inside the home folder, is a symbolic link or a Windows junction, or if anything inside the kit folder is one. Stop too if `<skill folder>/business-carousels`, the skill folder itself, a folder above them inside the home folder (for example `~/.claude`), or anything inside the skill's folder is a link.
