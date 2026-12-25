@@ -1,5 +1,6 @@
 """The words Claude always sees and the words a member reads.
 Run: python3 -m unittest discover -s tests   (Windows: py -m unittest discover -s tests)"""
+import json
 import re
 import unittest
 from pathlib import Path
@@ -44,7 +45,17 @@ class Words(unittest.TestCase):
             self.assertNotIn("for full size", text)
             self.assertIn("phone size", text)
         self.assertNotIn("the full-size examples", read(KIT / "SETUP-PROMPT.md"))
-        self.assertEqual(len(list((SKILL / "assets" / "examples").glob("*.jpg"))), 15)  # where both pages send a member for full size
+
+    def test_every_link_in_the_skill_and_the_readme_opens_a_file(self):
+        for page in [KIT / "README.md", SKILL / "SKILL.md", *(SKILL / "references").glob("*.md")]:
+            for link in re.findall(r"\]\((?!https?:|#)([^)]+)\)", read(page)):
+                self.assertTrue((page.parent / link).exists(), f"{page.name}: {link}")
+
+    def test_the_plan_format_on_the_page_is_one_the_script_reads(self):
+        plan = json.loads(re.search(r"```json\n(.*?)```", read(SKILL / "SKILL.md"), re.S).group(1))
+        script = read(SKILL / "scripts" / "slides.py")
+        for key in {k for s in plan["slides"] for k in s} | set(plan["brand"]):
+            self.assertIn(f'"{key}"', script)
 
 
 if __name__ == "__main__":

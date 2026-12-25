@@ -33,6 +33,13 @@ Measured charts need code or a locked geometry guide whichever route you use. Ex
 
 Features vary by plan, account and date. Trust the tools you can see, not these notes.
 
+## Pictures from an image tool
+
+- Generate whole slides as planned, words and scene together, then inspect every one: spelling, figures, hands, eyes, teeth, and lettering in the background. Generated lettering is never the brand font; when exact fonts matter, render the words over the scene with `slides.py render` and `"photo": "full"`.
+- Image tools often return 1024x1536, which Instagram crops. Run `slides.py check <folder> --platform <name> --sheet` on every set and re-crop what it names.
+- People are believable and ordinary, with a range of ages and skin tones, in the business's own country. Never guess anyone's nationality from appearance. A supplied real person keeps their own face on every slide. Generated people are never staff, customers, testimonials or results. Children: side or back views, nobody identifiable.
+- Use a real logo or screen only if the owner supplied it or has the right to use it; otherwise name it in words.
+
 ## Record what produced what
 
 For each delivered image note: planning model, image tool, the image model ID only if the tool shows it, the prompt, reference files used, and which parts were generated, edited, photographed or rendered in code. Tell the user plainly, for example: "Scene generated with the built-in image tool; headline and labels rendered in code with your brand fonts." Never say a model made a photo when it only wrote the prompt.

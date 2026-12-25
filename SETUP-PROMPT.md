@@ -6,7 +6,7 @@ This file is written to you, the attendee's AI agent (Claude Code or Codex). Fol
 
 **How to work.** The attendee is not a developer. Do all of this yourself: run the commands, do not hand them over, and do not ask for a go-ahead. Explain each step in one plain sentence as it finishes. The only place you might pause is a restart at the end, if the skill does not show up yet. If a step fails, show the real error, fix it yourself and try again; never report a failed step as done. Never ask the attendee for a password, a sign-in, an account, a token or a code: nothing here needs one.
 
-**What the attendee should expect.** Under five minutes. The skill is a folder of instructions, reference pages, one small Python script and fifteen example images (about 5MB). It needs no account or API key and installs nothing; its script uses the Python and the Chrome or Edge already on the computer when they are there. It never posts or publishes anything. It uses whatever image tools the attendee's app already has; those may have their own plan limits or charges, and when no image tool is available the skill says so and writes a complete image prompt instead.
+**What the attendee should expect.** Under five minutes. The skill is a small folder: one page of instructions, three reference pages and one Python script. It needs no account or API key and installs nothing; its script uses the Python and the Chrome or Edge already on the computer when they are there. It never posts or publishes anything. It uses whatever image tools the attendee's app already has; those may have their own plan limits or charges, and when no image tool is available the skill says so and writes a complete image prompt instead.
 
 ## 0. Work out where you are (do not ask)
 
@@ -229,7 +229,7 @@ Write-Host "COPIED: the business-carousels skill to $Dest"
 
 ## 2. Prove it landed
 
-Check that `<skill folder>/business-carousels` has `SKILL.md` (with `name: business-carousels` in its frontmatter), `scripts/slides.py`, the ten pages in `references/` (`brand-and-identity.md`, `cta-and-revisions.md`, `example-prompts.md`, `examples.md`, `people.md`, `qa.md`, `slide-design.md`, `source-and-plan.md`, `style-options.md`, `tool-routes.md`) and the fifteen example images plus `index.json` in `assets/examples/`. If anything is missing, run step 1 again; do not go on until all of it is there.
+Check that `<skill folder>/business-carousels` has `SKILL.md` (with `name: business-carousels` in its frontmatter), `scripts/slides.py`, and the three pages in `references/` (`cta-and-revisions.md`, `source-and-plan.md`, `tool-routes.md`). An earlier copy may also have other pages and an `assets` folder: the skill no longer opens them, and they can stay. If anything is missing, run step 1 again; do not go on until all of it is there.
 
 Then run the skill's self test, which renders one slide in a temporary folder and deletes it:
 
@@ -255,7 +255,7 @@ The self test said `ok`, and asking it to plan a carousel for a real customer qu
 
 ## If it stalls
 
-- Say: "Check that Business Carousels has its SKILL.md, references and assets, then check which image tools you can actually use." Run step 2 again.
+- Say: "Check that Business Carousels has its SKILL.md, references and script, then check which image tools you can actually use." Run step 2 again.
 - If image generation is unavailable, ask for the complete image prompt for each slide instead.
 - Running this setup again is safe: it refreshes the skill, keeps anything the attendee added, and saves an earlier copy that had changes before replacing it.
 

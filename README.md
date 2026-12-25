@@ -14,7 +14,7 @@ A skill that helps any AI assistant turn an idea, reel, post or article into a c
 
 ## Starting points
 
-Fifteen examples, each showing a different way to make a slide teach. Click one to open it at phone size; the full-size copies are in `skills/business-carousels/assets/examples/`. None of them sets your colours, fonts, people, wording or layout. What each one teaches, and what to watch for, is in the [examples guide](skills/business-carousels/references/examples.md); the prompts behind them are in [example prompts](skills/business-carousels/references/example-prompts.md).
+Fifteen examples, each showing a different way to make a slide teach. Click one to open it at phone size. None of them sets your colours, fonts, people, wording or layout. The prompts behind them are in [GENERATION-PROMPTS.json](GENERATION-PROMPTS.json).
 
 **Same brief, two assistants**
 
@@ -55,7 +55,7 @@ Examples 01 to 15 are fictional demonstrations: invented businesses and generate
 
 | Item | What it is |
 | --- | --- |
-| `skills/business-carousels/` | The skill: `SKILL.md`, ten reference pages, its own copy of every example, and `scripts/slides.py`, which draws type-led and photo-led slides at the exact size with text that fits, checks every slide's size before posting, and numbers approved slides in posting order |
+| `skills/business-carousels/` | The skill: `SKILL.md`, three reference pages for special cases, and `scripts/slides.py`, which draws slides at the exact size with text that fits, checks drawings for small or clashing labels, writes the caption file and the PDF LinkedIn needs, checks slides someone else made, and remembers your colours, font and handle for next time |
 | [SETUP-PROMPT.md](SETUP-PROMPT.md) | The setup for Claude Code and Codex, Mac and Windows: your agent follows it from this folder |
 | [PROMPT.md](PROMPT.md) | One copy-paste prompt that works in any chat |
 | [QUICKSTART.md](QUICKSTART.md) | Setup notes for Claude, Claude Code, ChatGPT and Codex |
@@ -69,9 +69,10 @@ Examples 01 to 15 are fictional demonstrations: invented businesses and generate
 
 ## Good to know
 
-- The skill doesn't add image generation to your assistant. It uses what your app already has, and says so when it can't make an image. In Claude Code and Codex it can still draw type-led slides, or text over your own photos, with the browser already on your computer.
+- The skill doesn't add image generation to your assistant. It uses what your app already has, and says so when it can't make an image. In Claude Code and Codex it still draws teaching diagrams, or sets your words beside your own photos, with the browser already on your computer.
 - Before a set is called ready, every slide is checked for the platform's exact size and shape. Image tools often make 1024x1536 pictures, which Instagram would crop.
-- It never posts, sends or publishes anything.
+- It never posts, sends or publishes anything, and never signs in for you.
+- In Claude Code and Codex it saves your look and lasting facts in the skill's own `memory` folder on your computer. Setup never overwrites that folder. Delete `brand.json` there to start fresh.
 - Apps and plans differ. If something doesn't match these notes, ask your assistant to check its available tools and retry.
 
 Made by Selr AI.

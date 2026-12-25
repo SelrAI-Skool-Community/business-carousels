@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The fixed steps of a business carousel, done the same way every time.
 
-  slides.py sizes                                  platform sizes and slide limits
-  slides.py render <plan.json> --out <folder>      type-led or photo-led slides, text fitted
+  slides.py render <plan.json> --out <folder>      slides, caption and (LinkedIn) PDF from a plan
   slides.py check <folder> --platform <name>       every image the right size, count and order
+  slides.py brand [--save <plan.json>] [--note "..."]   the owner's saved look and facts
+  slides.py sizes                                  platform sizes and slide limits
   slides.py finalise <image>... --project <folder> --name <slug> --platform <name>
                                                    approved files into final/, in posting order
   slides.py selftest                               render one test slide in a temporary folder
@@ -20,23 +21,34 @@ A plan for `render` (paths are relative to the plan file; only "headline" is req
     "brand": {"background": "#0B1F33", "accent": "#F5C518", "text": "#FFFFFF",
               "font_file": "fonts/Brand-Bold.ttf", "body_font_file": "fonts/Brand-Regular.ttf",
               "handle": "@harbourplumbing"},
+    "caption": "The words that go with the post.",
     "slides": [
-      {"headline": "Your drain keeps blocking. Here's why.", "highlight": "Here's why.", "image": "scene.jpg", "place": "bottom"},
-      {"label": "Cause 1", "headline": "Tree roots in old clay pipes", "place": "center"},
-      {"headline": "Want the checklist?", "support": "Comment DRAINS", "keyword": "DRAINS"}
+      {"headline": "Your drain keeps blocking. Here's why.", "highlight": "Here's why.",
+       "image": "me.jpg", "focus": "left"},
+      {"label": "Cause 1", "headline": "Tree roots", "support": "They get in through the joints.",
+       "draw": "<svg viewBox='0 0 936 700'>...</svg>"},
+      {"headline": "Comment DRAINS", "support": "We'll send you the checklist.", "keyword": "DRAINS", "background": "#F5C518"}
     ]
   }
 
-"place" is top, center or bottom. "highlight" is words in the headline to print in the
-brand accent colour, usually the payoff. "keyword" is a comment word to box in the accent. Without a font file, "font" names an installed font.
-The footer "handle" stays on one line inside the margins; one too long to fit fails the slide like other text.
+"draw" is the slide's teaching picture: SVG or HTML, or the name of a file holding it. It fills
+the space under the words, 936 wide and about 700 high on a 4:5 slide (430 on a square). Use
+var(--accent), var(--text) and var(--bg) for the brand colours. Its words are checked: at least
+28 pixels high, inside the slide, not on top of each other.
+"image" is the person's photo. It stays bright, with the words on a band of the brand colour.
+"focus" is the part of the photo to keep: left, right, top, bottom, or "30% 40%". "photo": "full"
+puts the words over a darkened photo instead. "place" is top, center or bottom.
+"highlight" is words in the headline to print in the accent colour, usually the payoff. "keyword"
+is a comment word to box in the accent. "background" changes one slide's colour.
+Leave "brand" out to use the look saved with `brand --save`.
 Text is sized as large as fits and never below about 20 points (headline) or 12
 points (other text) on a phone; a slide that cannot fit saves nothing and says so.
-Files come out as 01-<name>.png, 02-<name>.png ... at the platform's exact size.
-Running render or finalise again with the same inputs reports "unchanged" and writes nothing.
+Files come out as 01-<name>.png, 02-<name>.png ... at the platform's exact size. An earlier
+render moves to <folder>-earlier/. The same plan again reports "unchanged" and writes nothing.
 """
 import argparse
 import base64
+import concurrent.futures
 import filecmp
 import html
 import json
@@ -64,7 +76,7 @@ PLATFORMS = {
 # At 1080 pixels wide a feed slide shows about 390 points wide on a phone, so
 # these floors keep text at about 20, 12 and 10 points there.
 FLOOR = {"headline": 56, "support": 32, "label": 28}
-BASE = {"headline": 112, "support": 42, "label": 34}
+BASE = {"headline": 112, "support": 48, "label": 34}
 # The footer handle: 30 pixels, never below the label floor.
 HANDLE_BASE, HANDLE_FLOOR = 30, FLOOR["label"]
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
@@ -224,7 +236,8 @@ def readable_text(preferred, background):
 
 
 # ── Plans ───────────────────────────────────────────────────────────────
-SLIDE_KEYS = {"headline", "support", "label", "image", "place", "keyword", "highlight", "note"}
+SLIDE_KEYS = {"headline", "support", "label", "image", "place", "keyword", "highlight", "note", "draw", "focus", "photo", "background"}
+FOCUS = r"(left|right|top|bottom|center)|\d{1,3}% \d{1,3}%"
 # A letter or number of a language that puts spaces between words, to find a keyword as a whole word.
 LETTER = "[0-9A-Za-z_\u00C0-\u024F]"
 BRAND_KEYS = {"background", "text", "accent", "font", "font_file", "body_font", "body_font_file", "handle"}
@@ -254,6 +267,9 @@ def check_plan(plan, base=Path(".")):
     errors, notes = [], []
     if len(plan["slides"]) > most:
         errors.append(f"{label} takes at most {most} slides; the plan has {len(plan['slides'])}.")
+    if not plan.get("brand") and saved_brand().get("brand"):
+        plan["brand"] = saved_brand()["brand"]
+        notes.append("using the saved brand.")
     brand = plan.get("brand") or {}
     for key in brand:
         if key not in BRAND_KEYS:
@@ -275,7 +291,7 @@ def check_plan(plan, base=Path(".")):
             errors.append(f'Slide {n} needs a "headline".')
             continue
         for key in s:
-            if key not in SLIDE_KEYS:
+            if key not in SLIDE_KEYS and key != "_draw":
                 notes.append(f'slide {n}: key "{key}" is not one the renderer reads.')
         wrong = [key for key in ("headline", "support", "label", "highlight", "keyword") if key in s and not isinstance(s[key], str)]
         if wrong:
@@ -285,6 +301,24 @@ def check_plan(plan, base=Path(".")):
             errors.append(f'Slide {n}: "place" is top, center or bottom.')
         if s.get("image") and not (base / Path(os.path.expanduser(s["image"]))).is_file():
             errors.append(f"Slide {n}: the image {s['image']} is not there.")
+        if s.get("photo", "band") not in ("band", "full"):
+            errors.append(f'Slide {n}: "photo" is band or full.')
+        if s.get("focus") and not re.fullmatch(FOCUS, str(s["focus"])):
+            errors.append(f'Slide {n}: "focus" is left, right, top, bottom, center or two percentages like "30% 40%".')
+        if s.get("background") and not is_hex(s["background"]):
+            errors.append(f'Slide {n}: "background" must be a colour like #1D4E89.')
+        if s.get("draw") and s.get("image"):
+            errors.append(f'Slide {n}: use "draw" or "image", not both. A drawing can hold the photo.')
+        elif s.get("draw"):
+            drawing = str(s["draw"])
+            if "<" not in drawing:
+                f = base / Path(os.path.expanduser(drawing))
+                drawing = f.read_text(encoding="utf-8-sig") if f.is_file() else ""
+            if not drawing.strip():
+                errors.append(f"Slide {n}: the drawing {s['draw']} is not there.")
+            elif re.search(r"<script|<iframe|\son\w+\s*=|(?:src|href)\s*=\s*[\"']?\s*(?:https?:)?//|url\(\s*[\"']?\s*(?:https?:)?//", drawing, re.IGNORECASE):
+                errors.append(f"Slide {n}: the drawing must hold everything itself: no scripts and nothing loaded from the web.")
+            s["_draw"] = drawing
         if s.get("highlight") and s["highlight"].lower() not in s["headline"].lower():
             errors.append(f'Slide {n}: the highlight "{s["highlight"]}" is not in its headline.')
         if s.get("keyword") and not re.search(rf"(?<!{LETTER}){re.escape(s['keyword'])}(?!{LETTER})", s["headline"] + " " + s.get("support", ""), re.IGNORECASE):
@@ -331,7 +365,7 @@ document.fonts.ready.then(() => {
   };
   const set = v => el.style.setProperty('--s', v);
   const min = parseFloat(el.dataset.min);
-  let lo = min, hi = 1.15, result = 'ok';
+  let lo = min, hi = Math.max(min, parseFloat(el.dataset.max)), result = 'ok';
   // One long word can need a smaller headline than the other text. It shrinks to its own floor, never past it.
   const wmin = parseFloat(el.dataset.wmin);
   set(lo);
@@ -359,12 +393,39 @@ document.fonts.ready.then(() => {
       else { for (let i = 0; i < 10; i++) { const m = (hlo + hhi) / 2; hset(m); if (hover()) hhi = m; else hlo = m; } hset(hlo); }
     }
   }
+  // The picture takes the room the words leave.
+  const box = el.getBoundingClientRect(), gap = parseFloat(el.dataset.gap), tall = document.body.clientHeight;
+  const photo = document.getElementById('photo');
+  if (photo) {
+    if (photo.dataset.place === 'top') photo.style.top = box.bottom + gap + 'px';
+    else photo.style.bottom = tall - box.top + gap + 'px';
+  }
+  const art = document.getElementById('art'), notes = [];
+  if (art) {
+    art.style.top = box.bottom + gap * 0.7 + 'px';
+    const words = [...art.querySelectorAll('*')].filter(e => e.tagName === 'text' || (!e.closest('svg') && [...e.childNodes].some(c => c.nodeType === 3 && c.data.trim())));
+    const seen = words.map(e => {
+      const m = e.getScreenCTM ? e.getScreenCTM() : null;
+      const sizes = [e, ...e.querySelectorAll('tspan')].map(x => parseFloat(getComputedStyle(x).fontSize));
+      return { t: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 40), r: e.getBoundingClientRect(), e, px: Math.min(...sizes) * (m ? Math.hypot(m.a, m.b) : 1) };
+    }).filter(w => w.t && w.r.width);
+    const least = parseFloat(art.dataset.min), wide = document.body.clientWidth, edge = wide * 0.04, low = art.getBoundingClientRect().bottom;
+    seen.forEach((a, i) => {
+      if (a.px < least * 0.97) notes.push(`"${a.t}" is ${Math.round(a.px)} pixels high; make it at least ${Math.ceil(least)}`);
+      if (a.r.left < edge || a.r.right > wide - edge || a.r.bottom > low + 6 || a.r.top < box.bottom) notes.push(`"${a.t}" runs outside the picture's space`);
+      seen.slice(i + 1).forEach(b => {
+        if (a.e.contains(b.e) || b.e.contains(a.e)) return;
+        const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        if (x > 4 && y > 0.3 * Math.min(a.r.height, b.r.height)) notes.push(`"${a.t}" and "${b.t}" are on top of each other`);
+      });
+    });
+  }
+  document.body.dataset.notes = JSON.stringify(notes);
   // The dark layer over a photo reaches as far as the words do.
   const scrim = document.getElementById('scrim');
   if (scrim) {
-    const box = el.getBoundingClientRect(), tall = document.body.clientHeight;
     const reach = scrim.dataset.place === 'top' ? box.bottom : tall - box.top;
-    scrim.style.setProperty('--t', Math.max(tall * 0.45, reach + 20) + 'px');
+    scrim.style.setProperty('--t', Math.max(tall * 0.2, reach + 20) + 'px');
   }
   const s = parseFloat(getComputedStyle(el).getPropertyValue('--s'));
   document.title = 'FIT ' + result + ' ' + s.toFixed(3);
@@ -380,7 +441,7 @@ def slide_html(plan, index):
     b = plan.get("brand") or {}
     s = plan["slides"][index]
     u = w / 1080
-    bg = b.get("background", "#111111")
+    bg = s.get("background") or b.get("background", "#111111")
     accent = b.get("accent", "#F5C518")
     faces = []
     head_font, body_font = "system-ui, sans-serif", "system-ui, sans-serif"
@@ -398,8 +459,11 @@ def slide_html(plan, index):
     head_font, body_font = html.escape(head_font, quote=True), html.escape(body_font, quote=True)
     place = s.get("place", "bottom")
     pad = round(72 * u)
-    if s.get("image"):
-        backdrop = f"background:#000 url({_data_url(base / os.path.expanduser(s['image']))}) center/cover;"
+    footer_h = round(110 * u) if b.get("handle") else pad
+    band = bool(s.get("image")) and s.get("photo") != "full"
+    focus = s.get("focus", "center")
+    if s.get("image") and not band:
+        backdrop = f"background:#000 url({_data_url(base / os.path.expanduser(s['image']))}) {focus}/cover;"
         # A scrim behind the text, so it reads on any photo.
         direction = {"top": "to bottom", "bottom": "to top", "center": "to top"}[place]
         strength = "0.82" if place != "center" else "0.6"
@@ -410,8 +474,15 @@ def slide_html(plan, index):
     else:
         backdrop = f"background:{bg};"
         scrim = ""
+        if band:
+            place = "top" if place == "top" else "bottom"
+            scrim = f'<div id="photo" data-place="{place}" style="position:absolute;inset:0 0 {footer_h if place == "top" and b.get("handle") else 0}px;background:url({_data_url(base / os.path.expanduser(s["image"]))}) {focus}/cover"></div>'
         text = readable_text(b.get("text"), bg)
+        if text != b.get("text") and is_hex(b.get("background")) and contrast(b["background"], bg) >= 4.5:
+            text = b["background"]  # on a slide of another brand colour, the brand's own dark or light
         accent_text = accent if contrast(accent, bg) >= 3 else text
+
+    mark = accent if contrast(accent, bg) >= 1.5 or not band and s.get("image") else text  # a mark on its own colour would vanish
 
     def sized(kind, extra=""):
         size = f"{'var(--w, 1) * ' if kind == 'headline' else ''}{BASE[kind] * u:.1f}px"
@@ -424,7 +495,7 @@ def slide_html(plan, index):
         headline = hl.sub(lambda m: f'<span style="color:{accent_text}">{m.group(0)}</span>', headline, count=1)
     if s.get("keyword"):
         kw = html.escape(s["keyword"])
-        box = (f'<span style="background:{accent};color:{readable_text("#111111", accent)};padding:0 0.18em;'
+        box = (f'<span style="background:{mark};color:{readable_text("#111111", mark)};display:inline-block;max-width:100%;line-height:1.1;padding:0.02em 0.18em;'
                f'border-radius:0.12em;box-decoration-break:clone;-webkit-box-decoration-break:clone">{{}}</span>')
         # Box the whole word as the person wrote it, never part of a word or a tag. The same capitals win.
         for flags in (0, re.IGNORECASE):
@@ -432,17 +503,25 @@ def slide_html(plan, index):
             if pattern.search(headline) or pattern.search(support):
                 headline, support = (pattern.sub(lambda m: box.format(m.group(0)), x, count=1) for x in (headline, support))
                 break
-    footer_h = round(110 * u) if b.get("handle") else pad
+    art = ""
+    if s.get("_draw"):
+        place = "top"
+        art = (f'<div id="art" data-min="{FLOOR["label"] * u:.1f}" style="position:absolute;left:{pad}px;right:{pad}px;bottom:{footer_h}px;'
+               f'font-family:{body_font};color:{text}">{s["_draw"]}</div>')
+    # Words beside a picture keep to their share of the slide, so the picture has most of it.
+    share = round(h * (0.45 if band or h > w * 1.1 else 0.5)) if art or band else 0
+    top = h - share if share and place != "top" else pad
+    bottom = h - share if share and place == "top" else footer_h
     justify = {"top": "flex-start", "center": "center", "bottom": "flex-end"}[place]
     least = max(FLOOR[k] / BASE[k] for k in ("headline", "support", "label"))
     smallest = min(FLOOR[k] / BASE[k] for k in ("headline", "support", "label"))
     # A short rule in the brand colour over every headline ties the set together.
-    parts = [f'<div style="width:calc(var(--s) * {84*u:.1f}px);height:calc(var(--s) * {10*u:.1f}px);background:{accent};margin-bottom:calc(var(--s) * {34*u:.1f}px)"></div>']
+    parts = [f'<div style="width:calc(var(--s) * {84*u:.1f}px);height:calc(var(--s) * {10*u:.1f}px);background:{mark};margin-bottom:calc(var(--s) * {34*u:.1f}px)"></div>']
     if s.get("label"):
         parts.append(f'<div style="{sized("label", f"font-family:{body_font};font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:{accent_text};margin-bottom:calc(var(--s) * {18*u:.1f}px)")}">{html.escape(s["label"])}</div>')
-    parts.append(f'<div style="{sized("headline", f"font-family:{head_font};font-weight:800;line-height:1.02;letter-spacing:-0.01em;color:{text};overflow-wrap:normal;word-break:normal")}">{headline}</div>')
+    parts.append(f'<div style="{sized("headline", f"font-family:{head_font};font-weight:800;line-height:{1.22 if s.get("keyword") else 1.02};letter-spacing:-0.01em;color:{text};text-wrap:balance;overflow-wrap:normal;word-break:normal")}">{headline}</div>')
     if support:
-        parts.append(f'<div style="{sized("support", f"font-family:{body_font};font-weight:500;line-height:1.35;color:{text};opacity:0.92;margin-top:calc(var(--s) * {26*u:.1f}px)")}">{support}</div>')
+        parts.append(f'<div style="{sized("support", f"font-family:{body_font};font-weight:500;line-height:1.35;text-wrap:balance;color:{text};opacity:0.92;margin-top:calc(var(--s) * {26*u:.1f}px)")}">{support}</div>')
     handle = (f'<div id="handle" data-min="{HANDLE_FLOOR / HANDLE_BASE:.3f}" style="--h:1;position:absolute;left:{pad}px;right:{pad}px;bottom:{round(48*u)}px;'
               f'font-family:{body_font};font-weight:700;white-space:nowrap;overflow:hidden;'
               f'font-size:calc(var(--h) * {HANDLE_BASE * u:.1f}px);color:{text};opacity:0.9">{html.escape(b["handle"])}</div>') if b.get("handle") else ""
@@ -451,11 +530,14 @@ def slide_html(plan, index):
 * {{ margin:0; padding:0; box-sizing:border-box; font-synthesis:none; }}
 html, body {{ width:{w}px; height:{h}px; overflow:hidden; }}
 body {{ position:relative; {backdrop} -webkit-font-smoothing:antialiased; }}
-#safe {{ position:absolute; left:{pad}px; right:{pad}px; top:{pad}px; bottom:{footer_h}px; display:flex; flex-direction:column; justify-content:{justify}; }}
+#safe {{ position:absolute; left:{pad}px; right:{pad}px; top:{top}px; bottom:{bottom}px; display:flex; flex-direction:column; justify-content:{justify}; }}
 #block {{ --s:1; }}
+body {{ --accent:{accent}; --text:{text}; --bg:{bg}; }}
+#art > svg {{ width:100%; height:100%; display:block; overflow:visible; }}
+#art, #art * {{ font-family:{html.unescape(body_font)} !important; }}
 </style></head><body>{scrim}
-<div id="safe"><div id="block" data-min="{least:.3f}" data-wmin="{FLOOR["headline"] / BASE["headline"] / least:.3f}">{"".join(parts)}</div></div>
-{handle}
+<div id="safe"><div id="block" data-gap="{pad * 0.75:.0f}" data-max="{0.9 if art or band else 1.15}" data-min="{least:.3f}" data-wmin="{FLOOR["headline"] / BASE["headline"] / least:.3f}">{"".join(parts)}</div></div>
+{art}{handle}
 <script>{FIT_JS}</script></body></html>""", smallest
 
 
@@ -522,35 +604,48 @@ def render(plan, out, browser=None, dry_run=False, log=print):
         raise Stop("No Chrome, Edge, Chromium or Brave found on this computer, so nothing was rendered. "
                    "Install one of them, or set CAROUSEL_BROWSER to its program file.")
     work = Path(tempfile.mkdtemp(prefix=f"slides-{name}-"))
-    problems = []
     try:
-        for i in range(len(names)):
+        def draw(i):
             page, _ = slide_html(plan, i)
             src = work / f"{i + 1:02d}.html"
             src.write_text(page, encoding="utf-8")
             url = src.resolve().as_uri()
-            dom = _browser(browser, ["--dump-dom", url])
-            m = re.search(r"<title>FIT (\w+)", dom.stdout or "")
-            if not m:
-                raise Stop(f"The browser did not finish drawing slide {i + 1}: {(dom.stderr or '').strip()[:300]}")
-            if m.group(1) == "nohandle":
-                problems.append(f"Slide {i + 1}: the handle {b_handle!r} is too long to fit across the slide, even at the smallest size that reads on a phone. Use a shorter handle.")
-                continue
-            if m.group(1) != "ok":
-                problems.append(f"Slide {i + 1}: the words do not fit even at the smallest size that reads on a phone. Cut words or split the slide.")
-                continue
             shot = work / names[i]
-            r = _browser(browser, [f"--window-size={w},{h}", f"--screenshot={shot}", url])
+            # One launch measures and draws; a browser that does only one of the two gets a second below.
+            dom = _browser(browser, ["--dump-dom", f"--window-size={w},{h}", f"--screenshot={shot}", url]).stdout or ""
+            if "<title>FIT" not in dom:
+                dom = _browser(browser, ["--dump-dom", url]).stdout or ""
+            m = re.search(r"<title>FIT (\w+)", dom)
+            if not m:
+                raise Stop(f"The browser did not finish drawing slide {i + 1}.")
+            if m.group(1) == "nohandle":
+                return [f"Slide {i + 1}: the handle {b_handle!r} is too long to fit across the slide, even at the smallest size that reads on a phone. Use a shorter handle."]
+            if m.group(1) != "ok":
+                return [f"Slide {i + 1}: the words do not fit even at the smallest size that reads on a phone. Cut words or split the slide."]
+            found = re.search(r'data-notes="([^"]*)"', dom)
+            wrong = [f"Slide {i + 1}: in the drawing, {n}." for n in json.loads(html.unescape(found.group(1)))] if found else []
+            if wrong:
+                return wrong
+            r = None if shot.is_file() else _browser(browser, [f"--window-size={w},{h}", f"--screenshot={shot}", url])
             if not shot.is_file():
                 raise Stop(f"The browser did not save slide {i + 1}: {(r.stderr or '').strip()[:300]}")
             size = image_size(shot)
             if size != (w, h):
                 raise Stop(f"Slide {i + 1} came out at {size}, not {w}x{h}. Nothing was saved.")
+            return []
+
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            problems = [p for found in pool.map(draw, range(len(names))) for p in found]
         if problems:
             raise Stop("Nothing was saved, because:\n" + "\n".join(f"  - {p}" for p in problems))
+        extras = []
+        if str(plan.get("caption") or "").strip():
+            extras.append(f"{name}-caption.txt")
+            (work / extras[0]).write_text(plan["caption"].strip() + "\n", encoding="utf-8")
         out.mkdir(parents=True, exist_ok=True)
-        current = earlier_files(out, name)
-        if sorted(p.name for p in current) == sorted(names) and all(same_bytes(work / n, out / n) for n in names):
+        look = sheet([work / n for n in names], name, browser)
+        current = [p for p in earlier_files(out, name) if p.suffix != ".pdf"]
+        if sorted(p.name for p in current) == sorted(names + extras) and all(same_bytes(work / n, out / n) for n in names + extras):
             log(f"Unchanged: the {len(names)} slide(s) in {out} are already exactly these. Nothing was written or moved.")
             return names
         blocked = [n for n in names if os.path.lexists(out / n) and not (out / n).is_file()]
@@ -560,12 +655,80 @@ def render(plan, out, browser=None, dry_run=False, log=print):
         moved = set_aside(out, name)
         if moved:
             log(f"The earlier render of these slides is now in {moved}")
-        for n in names:
+        if str(plan.get("platform", "")).startswith("linkedin") and pdf([work / n for n in names], work / f"{name}.pdf", w, h, browser):
+            extras.append(f"{name}.pdf")
+        for n in names + extras:
             write_new(work / n, out / n)
-        log(f"Saved {len(names)} slide(s), {w}x{h} each, in posting order, in {out}")
+        log(f"Saved {len(names)} slide(s), {w}x{h} each, in posting order, in {out}" + (f", with {' and '.join(extras)}" if extras else ""))
+        if f"{name}.pdf" in extras:
+            log("LinkedIn swipes a PDF, not a set of pictures: upload the PDF as a document post.")
+        if look:
+            log(f"Look at every slide at phone size here: {look}")
         return names
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def sheet(files, name, browser):
+    """Every slide side by side at phone size, in the computer's temporary folder, to look at."""
+    size = image_size(files[0])
+    tall, across = round(430 * size[1] / size[0]), min(4, len(files))
+    down = -(-len(files) // across)
+    folder = Path(tempfile.mkdtemp(prefix="slides-look-"))
+    page, dest = folder / "sheet.html", folder / f"{name}-sheet.png"
+    page.write_text('<body style="margin:0;background:#888;font-size:0">' + "".join(
+        f'<img src="{_data_url(Path(f))}" style="width:430px;height:{tall}px;object-fit:contain;margin:5px">' for f in files), encoding="utf-8")
+    _browser(browser, [f"--window-size={across * 440},{down * (tall + 10)}", f"--screenshot={dest}", page.resolve().as_uri()])
+    return dest if dest.is_file() else None
+
+
+def pdf(files, dest, w, h, browser):
+    """The slides as one PDF, a slide a page."""
+    page = dest.with_suffix(".html")
+    page.write_text(f"<style>@page{{size:{w}px {h}px;margin:0}}body{{margin:0}}img{{display:block;width:{w}px;height:{h}px;break-after:page}}img:last-child{{break-after:auto}}</style>"
+                    + "".join(f'<img src="{_data_url(Path(f))}">' for f in files), encoding="utf-8")
+    _browser(browser, ["--no-pdf-header-footer", f"--print-to-pdf={dest}", page.resolve().as_uri()])
+    return dest.is_file()
+
+
+# ── The owner's saved look ──────────────────────────────────────────────
+def memory():
+    """Setup never overwrites the skill's memory folder, so a refresh keeps what is in it."""
+    return Path(os.environ.get("CAROUSEL_MEMORY") or Path(__file__).resolve().parent.parent / "memory")
+
+
+def saved_brand():
+    try:
+        saved = json.loads((memory() / "brand.json").read_text(encoding="utf-8"))
+        return saved if isinstance(saved, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_brand(plan_path, notes, log=print):
+    """Keep the plan's brand, its font files and any notes for the next chat. The earlier one is kept beside it."""
+    old, home = saved_brand(), memory()
+    new = {"brand": dict(old.get("brand") or {}), "notes": list(old.get("notes") or [])}
+    home.mkdir(parents=True, exist_ok=True)
+    if plan_path:
+        plan = load_plan(plan_path)
+        new["brand"].update(plan.get("brand") or {})
+        for key in ("font_file", "body_font_file"):
+            if new["brand"].get(key):
+                src = (Path(plan["_base"]) / os.path.expanduser(new["brand"][key])).resolve()
+                if src.parent != home.resolve():
+                    shutil.copyfile(src, home / src.name)
+                new["brand"][key] = str(home.resolve() / src.name)
+    new["notes"] += [n for n in notes if n not in new["notes"]]
+    if new == old:
+        return log("Unchanged: that is already what is saved.")
+    if (home / "brand.json").is_file():
+        k = 1
+        while (home / f"brand-earlier-{k}.json").exists():
+            k += 1
+        (home / "brand.json").rename(home / f"brand-earlier-{k}.json")
+    (home / "brand.json").write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    log(f"Saved for next time in {home / 'brand.json'}")
 
 
 def _stamp():
@@ -605,19 +768,22 @@ def write_new(src, dest):
 
 def earlier_files(folder, name):
     """This carousel's numbered files in a folder, and nothing else."""
-    pattern = re.compile(rf"^\d{{2}}-{re.escape(name)}\.png$")
+    pattern = re.compile(rf"^(\d{{2}}-{re.escape(name)}\.png|{re.escape(name)}(-caption\.txt|\.pdf))$")
     return sorted(p for p in Path(folder).iterdir() if p.is_file() and pattern.match(p.name))
 
 
 def set_aside(folder, name):
-    """Move this carousel's earlier numbered files into earlier/<time>/. Nothing else moves."""
+    """Move this carousel's earlier files to <folder>-earlier/<time>/, beside the folder, so the
+    folder holds only the slides to post. Nothing else moves."""
     old = earlier_files(folder, name)
     if not old:
         return None
-    dest = Path(folder) / "earlier" / _stamp()
+    beside = Path(folder).resolve()
+    beside = beside.with_name(beside.name + "-earlier")
+    dest = beside / _stamp()
     k = 2
     while dest.exists():
-        dest = Path(folder) / "earlier" / f"{_stamp()}-{k}"
+        dest = beside / f"{_stamp()}-{k}"
         k += 1
     dest.mkdir(parents=True)
     for p in old:
@@ -678,13 +844,18 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sizes", allow_abbrev=False, help="platform sizes and slide limits")
     sub.add_parser("selftest", allow_abbrev=False, help="render one test slide in a temporary folder")
-    r = sub.add_parser("render", allow_abbrev=False, help="render a plan's slides with text fitted")
+    r = sub.add_parser("render", allow_abbrev=False, help="slides, caption and PDF from a plan (--help prints the plan format)",
+                       description=__doc__[__doc__.index("A plan for"):], formatter_class=argparse.RawDescriptionHelpFormatter)
     r.add_argument("plan")
     r.add_argument("--out", required=True)
     r.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("check", allow_abbrev=False, help="check a folder of slide images")
     c.add_argument("folder")
     c.add_argument("--platform", required=True)
+    c.add_argument("--sheet", action="store_true", help="also make one picture of every slide at phone size, to look at")
+    m = sub.add_parser("brand", allow_abbrev=False, help="show or save the owner's look and facts for the next chat")
+    m.add_argument("--save", metavar="PLAN")
+    m.add_argument("--note", action="append", default=[])
     f = sub.add_parser("finalise", allow_abbrev=False, help="copy approved slides into final/ in posting order")
     f.add_argument("images", nargs="+")
     f.add_argument("--project", required=True)
@@ -715,6 +886,8 @@ def main(argv=None):
             if not folder.is_dir():
                 raise Stop(f"{folder} is not a folder.")
             files = numbered(folder)
+            if args.sheet and files and find_browser():
+                print(f"Look at every slide at phone size here: {sheet(files, 'check', find_browser())}")
             problems = check_images(files, args.platform)
             loose = sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_TYPES and p not in files and not p.name.startswith("."))
             if loose:
@@ -736,6 +909,11 @@ def main(argv=None):
             print(f"{len(files)} slide(s), all {w}x{h} ({label}), in this order:")
             for p in files:
                 print(f"  {p.name}")
+        elif args.cmd == "brand":
+            if args.save or args.note:
+                save_brand(args.save, args.note)
+            else:
+                print(json.dumps(saved_brand(), indent=2, ensure_ascii=False) if saved_brand() else "Nothing saved yet.")
         elif args.cmd == "finalise":
             finalise(args.images, args.project, args.name, args.platform, dry_run=args.dry_run)
     except Stop as e:

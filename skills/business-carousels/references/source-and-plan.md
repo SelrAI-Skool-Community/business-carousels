@@ -4,7 +4,7 @@
 
 - **Repurpose a source** (reel, carousel, article, transcript). The source already shows what works. Keep its angle; adapt the format. If the source is someone else's, keep its facts and ideas, write new wording and a new look, and name the source.
 - **Develop an idea.** Anchor on the user's own words, the specific product or subject, and the benefit they want the reader to get. Research only new factual claims the brief needs.
-- **Revise approved work.** Change only what was asked. See [CTA and revisions](cta-and-revisions.md).
+- **Revise approved work.** Change only what was asked. See [changes and versions](cta-and-revisions.md).
 
 ## Extract before rewriting
 

@@ -9,19 +9,17 @@ Every PNG original was viewed at full size and again at phone size (432 × 540).
 - **Spelling:** all headlines, kickers and labels read correctly. Background signs, books and chalkboards in examples 12 to 15 contain generated slogans; they are spelled correctly but are set dressing.
 - **Figures:** $386M to about $4.6B is roughly 12x (example 24). $34B plus about $8B makes the $42B on the cover (examples 21 and 25). Units, year and currency appear on the slides. These figures belong to a Reuters report dated 28 September 2026 and were not re-verified for this package.
 - **Anatomy:** eyes, teeth, fingers, grips, joints, feet on floors and the salon mirror reflection are believable. No blocking defect found.
-- **Readability at phone size:** headlines read clearly on all 15. Small kickers (01, 03, 05, 11) and some labels are hard to read: the electrician's "SWITCHBOARD" label and the skincare labels most of all. They are noted in the examples guide as a lesson.
+- **Readability at phone size:** headlines read clearly on all 15. Small kickers (01, 03, 05, 11) and some labels are hard to read: the electrician's "SWITCHBOARD" label and the skincare labels most of all.
 - **Composition:** no text over faces, hands or key objects. Arrows land on their objects.
-- **Honest gaps in the examples:** example 25 compares two objects that are not to scale without an "Illustrative comparison" label, and the cover sculpture in 21 is also not to scale. Both are flagged in the examples guide rather than edited, because they are approved, finished files. The skincare labels repeat text already printed on the products.
+- **Honest gaps in the examples:** example 25 compares two objects that are not to scale without an "Illustrative comparison" label, and the cover sculpture in 21 is also not to scale. Both are noted here rather than edited, because they are approved, finished files. The skincare labels repeat text already printed on the products.
 
 ## Static package checks (passed)
 
 - Every relative link in every Markdown file resolves. Links inside the skill stay inside the skill folder, so the installed skill is self-contained.
 - Privacy scan: no personal names, emails, phone numbers, handles, private paths, credentials, internal tools or ask-a-person fallbacks in any text file.
 - `SKILL.md` name `business-carousels`; description 199 characters (Claude's upload limit is 200).
-- Each skill image is a quality-90 JPEG at original resolution of its PNG original (PSNR 38 to 44 dB); hashes of all 15 PNG originals are recorded in `index.json` and re-checked.
-- The Claude upload ZIP of the skill folder (built separately, not stored in the repository): integrity test passed, skill folder at the archive root, contents identical to the folder (27 files, about 5 MB).
 - `gallery.html`: all 15 images load; no sideways scrolling at 375 px phone width.
-- Prompts in `example-prompts.md` and `GENERATION-PROMPTS.json` were copied from the original records by script, not retyped.
+- Prompts in `GENERATION-PROMPTS.json` were copied from the original records by script, not retyped.
 
 ## Live installation tests
 

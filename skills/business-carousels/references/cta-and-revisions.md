@@ -1,4 +1,4 @@
-# CTA and revisions
+# Changes and versions
 
 ## One clear ending
 
@@ -12,7 +12,7 @@
 - Name the resource exactly as prepared: a template, checklist, prompt and guide are different things.
 - Read the real resource before describing its contents.
 - If the comment-to-DM automation, download link or delivery route is not set up and checked, do not imply it works. Make the CTA reviewable and state the missing step.
-- When no resource is ready, use a "save this" or "follow for more" ending instead of inventing one.
+- When the resource is not written yet, say on the slide that it is coming, or end on "save this". Never invent one.
 
 ## Preserve approved work
 
@@ -32,4 +32,4 @@ project/
   source/       scenes, overlays, prompts, references, fonts
 ```
 
-A trial never overwrites a final. A file becomes final only when the user approves that exact file.
+`slides.py finalise <files in posting order> --project <folder> --name <name> --platform <name>` numbers approved files into `final/`; earlier finals move to `alternates/`. A trial never overwrites a final. A file becomes final only when the user approves that exact file.

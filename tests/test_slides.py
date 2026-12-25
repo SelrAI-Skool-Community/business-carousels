@@ -372,12 +372,29 @@ class Files(Base):
         self.assertEqual(snapshot(self.root), before)
 
     def test_set_aside_moves_only_this_carousels_numbered_files(self):
-        for name in ["01-tips.png", "02-tips.png", "01-other.png", "notes.txt"]:
-            (self.root / name).write_text(name)
-        dest = slides.set_aside(self.root, "tips")
-        self.assertEqual(sorted(p.name for p in dest.iterdir()), ["01-tips.png", "02-tips.png"])
-        self.assertEqual(sorted(p.name for p in self.root.iterdir() if p.is_file()), ["01-other.png", "notes.txt"])
-        self.assertIsNone(slides.set_aside(self.root, "tips"))
+        out = self.root / "slides"
+        out.mkdir()
+        for name in ["01-tips.png", "02-tips.png", "tips-caption.txt", "tips.pdf", "01-other.png", "notes.txt"]:
+            (out / name).write_text(name)
+        dest = slides.set_aside(out, "tips")
+        self.assertEqual(dest.parent, (self.root / "slides-earlier").resolve())
+        self.assertEqual(sorted(p.name for p in dest.iterdir()), ["01-tips.png", "02-tips.png", "tips-caption.txt", "tips.pdf"])
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["01-other.png", "notes.txt"], "the slides folder holds no drafts")
+        self.assertIsNone(slides.set_aside(out, "tips"))
+
+    def test_the_saved_brand_is_kept_used_and_never_lost(self):
+        (self.root / "Brand.ttf").write_bytes(b"font")
+        (self.root / "plan.json").write_text(json.dumps({"brand": {"background": "#1E4D2B", "font_file": "Brand.ttf"}, "slides": [{"headline": "Hi"}]}))
+        with mock.patch.dict(os.environ, {"CAROUSEL_MEMORY": str(self.root / "memory")}):
+            self.assertIn("Nothing saved", run("brand")[1])
+            self.assertEqual(run("brand", "--save", str(self.root / "plan.json"), "--note", "Guide not written")[0], 0)
+            self.assertIn("Unchanged", run("brand", "--note", "Guide not written")[1])
+            later = slides.check_plan({"slides": [{"headline": "Hi"}]}, self.root / "elsewhere")
+            self.assertEqual(later["brand"]["background"], "#1E4D2B")
+            self.assertTrue(Path(later["brand"]["font_file"]).is_file())
+            run("brand", "--note", "Based in Geelong")
+            self.assertEqual(slides.saved_brand()["notes"], ["Guide not written", "Based in Geelong"])
+            self.assertTrue((self.root / "memory" / "brand-earlier-1.json").is_file())
 
 
 class CommandLine(Base):
@@ -479,6 +496,31 @@ class Render(Base):
         self.assertIn("do not fit", str(ctx.exception))
         self.assertFalse((self.root / "out2").exists())
 
+    def drawn(self, svg, **plan):
+        plan = slides.check_plan({"name": "d", "slides": [{"headline": "Hi", "draw": svg}], **plan}, self.root)
+        return slides.render(plan, self.root / "out", log=lambda *_: None)
+
+    def test_a_drawing_with_small_clashing_or_cut_off_words_saves_nothing(self):
+        text = "<svg viewBox='0 0 936 700'><text x='%s' y='300' font-size='%s'>Pipe</text><text x='300' y='%s' font-size='40'>Roots</text></svg>"
+        for svg, word in [(text % (20, 12, 500), "make it at least 28"), (text % (310, 40, 305), "on top of each other"), (text % (925, 40, 500), "runs outside")]:
+            with self.subTest(word), self.assertRaises(slides.Stop) as ctx:
+                self.drawn(svg)
+            self.assertIn(word, str(ctx.exception))
+        self.assertFalse((self.root / "out").exists())
+        for bad in ["<script>1</script>", "<img src='https://example.com/a.png'>", "<b onclick='x()'>a</b>"]:
+            with self.subTest(bad), self.assertRaises(slides.Stop):
+                self.drawn(bad)
+        self.drawn(text % (20, 40, 500), platform="linkedin-portrait", caption="Post this")
+        self.assertEqual(sorted(p.name for p in (self.root / "out").iterdir()), ["01-d.png", "d-caption.txt", "d.pdf"])
+        self.assertEqual((self.root / "out" / "d.pdf").read_bytes()[:5], b"%PDF-")
+
+    def test_a_photo_stays_whole_beside_the_words(self):
+        png(self.root / "wide.png", 1920, 1080)
+        plan = slides.check_plan({"brand": {"background": "#1F7A78"}, "slides": [{"headline": "Hi", "image": "wide.png", "focus": "20% 50%"}]}, self.root)
+        page, _ = slides.slide_html(plan, 0)
+        self.assertIn("20% 50%/cover", page)
+        self.assertNotIn('id="scrim"', page)
+
     def test_a_long_word_shrinks_to_the_stated_smallest_headline(self):
         plan = slides.check_plan({"name": "word", "slides": [{"headline": "Electroencephalography", "support": "What it shows"}]}, self.root)
         self.assertEqual(slides.render(plan, self.root / "out", log=lambda *_: None), ["01-word.png"])
@@ -487,7 +529,7 @@ class Render(Base):
         png(self.root / "pale.png", 108, 135)
         words = {"headline": "Your drain keeps blocking and nobody can tell you why it does", "support": "Tree roots, old clay pipes and wipes. " * 6}
         for place in ("top", "bottom"):
-            plan = slides.check_plan({"slides": [dict(words, image="pale.png", place=place)]}, self.root)
+            plan = slides.check_plan({"slides": [dict(words, image="pale.png", photo="full", place=place)]}, self.root)
             page = self.root / f"{place}.html"
             page.write_text(slides.slide_html(plan, 0)[0], encoding="utf-8")
             dom = slides._browser(slides.find_browser(), ["--dump-dom", page.as_uri()]).stdout
