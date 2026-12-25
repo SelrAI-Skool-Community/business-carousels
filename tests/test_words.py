@@ -30,6 +30,10 @@ class Words(unittest.TestCase):
         skill = read(SKILL / "SKILL.md")
         self.assertIn("is not a yes to a plan the person has not seen", skill)
         self.assertIn("Ask once only", skill)
+        # Trials: told outright not to show a plan, models skipped it until the rule said a hurried message does not cancel it,
+        # and a smaller model asked again about a plan already approved until the rule said why that one goes straight to slides.
+        self.assertIn("a hurried message does not cancel it", skill)
+        self.assertIn("because they have seen every word of it", skill)
         self.assertIn("is not approval of a plan they have not seen", read(SKILL / "references" / "source-and-plan.md"))
         self.assertIn('even if I said "just make it"', read(KIT / "PROMPT.md"))
 
