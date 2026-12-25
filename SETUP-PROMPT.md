@@ -2,7 +2,7 @@
 
 This file is written to you, the attendee's AI agent (Claude Code or Codex). Follow it from start to finish to install the Business Carousels skill on this computer: it plans image-led carousels that teach, with the attendee, slide by slide, then has you make the slides with the image tools you already have.
 
-**This folder is the kit.** "The kit folder" below means the folder this file is in, wherever it came from (Loup's copy under `~/.loup/kits/business-carousels/`, or a zip). Never clone, pull or download the kit from GitHub, and never ask the attendee for a GitHub account, sign-in, password or token. Never write, change, delete or run anything inside the kit folder itself when it is under `~/.loup/kits/`: Loup re-verifies every byte there. You only copy out of it.
+**This folder is the kit.** "The kit folder" below means the folder this file is in, wherever it came from (Loup's copy under `~/.loup/kits/business-carousels/`, or a zip). Loup is the tool that puts kits on some attendees' computers. If there is no `~/.loup/kits` folder, this kit came another way, such as a zip: the notes about Loup's copy do not apply, and nothing about Loup needs setting up. Never clone, pull or download the kit from GitHub, and never ask the attendee for a GitHub account, sign-in, password or token. Never write, change, delete or run anything inside the kit folder itself when it is under `~/.loup/kits/`: Loup re-verifies every byte there. You only copy out of it.
 
 **How to work.** The attendee is not a developer. Do all of this yourself: run the commands, do not hand them over, and do not ask for a go-ahead. Explain each step in one plain sentence as it finishes. The only place you might pause is a restart at the end, if the skill does not show up yet. If a step fails, show the real error, fix it yourself and try again; never report a failed step as done. Never ask the attendee for a password, a sign-in, an account, a token or a code: nothing here needs one.
 
@@ -81,7 +81,7 @@ clash() {
   )
 }
 [ -d "$SRC" ] && is_this_skill "$SRC" || { echo "STOP: the kit folder is not there, or is not this kit: $KIT" >&2; exit 1; }
-if above_linked "$KIT"; then echo "STOP: the kit folder $KIT is reached through a link. Run setup from the kit folder Loup delivered." >&2; exit 1; fi
+if above_linked "$KIT"; then echo "STOP: the kit folder $KIT is reached through a link. Run setup from the real folder the kit was delivered or unzipped to, not from a link to it." >&2; exit 1; fi
 if [ -n "$(find "$KIT" -type l 2>/dev/null | head -n 1)" ]; then echo "STOP: the kit folder $KIT holds a link to another folder. Not copying from it." >&2; exit 1; fi
 if linked "$DEST"; then echo "STOP: $DEST, or a folder above it such as $SKILLS, or something inside it, is a link. Not writing through it." >&2; exit 1; fi
 if [ "$SRC" -ef "$DEST" ]; then
@@ -194,7 +194,7 @@ function Get-Clash($Dir) {
   return $null
 }
 if (-not ((Test-Path -LiteralPath $Src -PathType Container) -and (Test-ThisSkill $Src))) { Write-Host "STOP: the kit folder is not there, or is not this kit: $Kit"; exit 1 }
-if (Test-LinkedPath $Kit) { Write-Host "STOP: the kit folder $Kit is reached through a link. Run setup from the kit folder Loup delivered."; exit 1 }
+if (Test-LinkedPath $Kit) { Write-Host "STOP: the kit folder $Kit is reached through a link. Run setup from the real folder the kit was delivered or unzipped to, not from a link to it."; exit 1 }
 if (@(Get-ChildItem -LiteralPath $Kit -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue).Count -gt 0) { Write-Host "STOP: the kit folder $Kit holds a link to another folder. Not copying from it."; exit 1 }
 if (Test-Linked $Dest) { Write-Host "STOP: $Dest, or a folder above it such as $Skills, or something inside it, is a link. Not writing through it."; exit 1 }
 if (Test-SameFolder $Src $Dest) { Write-Host "The kit folder's skill is the installed skill already, so there is nothing to copy."; exit 0 }

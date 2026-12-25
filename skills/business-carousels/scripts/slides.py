@@ -2,7 +2,8 @@
 """The fixed steps of a business carousel, done the same way every time.
 
   slides.py render <plan.json> --out <folder>      slides, caption and (LinkedIn) PDF from a plan
-  slides.py check <folder> --platform <name>       every image the right size, count and order
+  slides.py check <folder> --platform <name>       every image whole, the right size and not too
+                                                   many, in number order, with a note of any gap
   slides.py brand [--save <plan.json>] [--note "..."]   the owner's saved look and facts
   slides.py sizes                                  platform sizes and slide limits
   slides.py finalise <image>... --project <folder> --name <slug> --platform <name>
@@ -41,8 +42,9 @@ puts the words over a darkened photo instead. "place" is top, center or bottom.
 "highlight" is words in the headline to print in the accent colour, usually the payoff. "keyword"
 is a comment word to box in the accent. "background" changes one slide's colour.
 Leave "brand" out to use the look saved with `brand --save`.
-Text is sized as large as fits and never below about 20 points (headline) or 12
-points (other text) on a phone; a slide that cannot fit saves nothing and says so.
+Text is sized as large as fits and never below about 20 points (headline), 12 points
+(support line) or 10 points (label, handle and words in a drawing) on a phone; a slide
+that cannot fit saves nothing and says so.
 Files come out as 01-<name>.png, 02-<name>.png ... at the platform's exact size. An earlier
 render moves to <folder>-earlier/. The same plan again reports "unchanged" and writes nothing.
 """
@@ -897,18 +899,27 @@ def main(argv=None):
                 problems.append("Two slides share a number, so the posting order is not clear. Give each slide its own number.")
             # A numbered file of another kind is a slide nobody checked, unless that number has a checked slide.
             other = [(p.name, re.match(r"(\d{1,3})[-_ .]", p.name)) for p in sorted(folder.iterdir()) if p.is_file() and p.suffix.lower() in OTHER_TYPES]
+            unread = [int(m.group(1)) for _, m in other if m]
             other = [name for name, m in other if m and int(m.group(1)) not in numbers]
             if other:
                 problems.append(f"Not checked, because it is not a PNG, JPEG or WebP image: {', '.join(other)}. Export it as one of those, then check again.")
+            # A note, not a stop: a folder of only the changed slides has gaps on purpose.
+            gaps = [str(n) for n in range(1, max(numbers, default=0)) if n not in numbers and n not in unread]
+            gap = (f"Note: there is no slide {', '.join(gaps[:5])}{' and more' if len(gaps) > 5 else ''} in this folder. "
+                   "If this is the whole carousel, find what is missing or renumber the slides before posting.") if gaps else ""
             if problems:
                 print("Not ready to post:")
                 for p in problems:
                     print(f"  - {p}")
+                if gap:
+                    print(gap)
                 return 1
             w, h, _, label = PLATFORMS[args.platform]
             print(f"{len(files)} slide(s), all {w}x{h} ({label}), in this order:")
             for p in files:
                 print(f"  {p.name}")
+            if gap:
+                print(gap)
         elif args.cmd == "brand":
             if args.save or args.note:
                 save_brand(args.save, args.note)

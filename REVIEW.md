@@ -33,6 +33,6 @@ Every PNG original was viewed at full size and again at phone size (432 × 540).
 
 ## Provenance of the examples
 
-Examples 01 to 05 and 11 to 15: one whole-slide generation each with a built-in image tool in a Codex session. Their PNG originals keep embedded Content Credentials (C2PA) that mark them as AI-generated and name ChatGPT / gpt-image as the generator; no more specific model version is recorded. The credentials contain no personal data. The JPEG copies inside the skill have metadata stripped. One accountant correction and one plumbing kicker repair were targeted edits; the plumbing edit prompt was not recorded. Examples 21 to 25: a generated scene with built-in image generation plus headline, figures and handwriting rendered in code from the bundled font files.
+Examples 01 to 05 and 11 to 15: one whole-slide generation each with a built-in image tool in a Codex session. Their PNG originals keep embedded Content Credentials (C2PA) that mark them as AI-generated and name ChatGPT / gpt-image as the generator; no more specific model version is recorded. The credentials contain no personal data. The smaller JPEG copies in `examples/phone/` do not carry those credentials. One accountant correction and one plumbing kicker repair were targeted edits; the plumbing edit prompt was not recorded. Examples 21 to 25: a generated scene with built-in image generation plus headline, figures and handwriting rendered in code from the bundled font files.
 
 None of these images is approved for any business other than as a teaching example.

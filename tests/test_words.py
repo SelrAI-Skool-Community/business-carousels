@@ -46,6 +46,11 @@ class Words(unittest.TestCase):
             self.assertIn("phone size", text)
         self.assertNotIn("the full-size examples", read(KIT / "SETUP-PROMPT.md"))
 
+    def test_setup_explains_loup_and_its_link_stop_suits_an_unzipped_kit(self):
+        text = read(KIT / "SETUP-PROMPT.md")
+        self.assertIn("Loup is the tool that", text)
+        self.assertEqual(text.count("is reached through a link. Run setup from the real folder the kit was delivered or unzipped to"), 2)
+
     def test_every_link_in_the_skill_and_the_readme_opens_a_file(self):
         for page in [KIT / "README.md", SKILL / "SKILL.md", *(SKILL / "references").glob("*.md")]:
             for link in re.findall(r"\]\((?!https?:|#)([^)]+)\)", read(page)):

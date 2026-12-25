@@ -438,6 +438,32 @@ class CommandLine(Base):
         self.assertEqual(code, 1)
         self.assertIn("not a PNG, JPEG or WebP image: 03.heic.", out)
 
+    def test_check_notes_a_gap_in_the_slide_numbers(self):
+        check = lambda: run("check", str(self.root), "--platform", "instagram-portrait")
+        png(self.root / "01-a.png", 1080, 1350)
+        png(self.root / "03-c.png", 1080, 1350)
+        code, out = check()
+        self.assertEqual(code, 0, "a folder of only the changed slides has gaps on purpose")
+        self.assertIn("there is no slide 2 in this folder", out)
+        (self.root / "02-b.heic").write_bytes(b"a phone photo")
+        code, out = check()
+        self.assertEqual(code, 1)
+        self.assertNotIn("there is no slide", out, "slide 2 is there, and already named as not checked")
+        png(self.root / "02-b.png", 1080, 1350)
+        code, out = check()
+        self.assertEqual(code, 0)
+        self.assertNotIn("there is no slide", out)
+        png(self.root / "12-z.png", 1080, 1080)
+        code, out = check()
+        self.assertEqual(code, 1)
+        self.assertIn("there is no slide 4, 5, 6, 7, 8 and more in this folder", out)
+
+    def test_the_help_gives_the_real_smallest_text_sizes(self):
+        points = {k: round(v * 390 / 1080) for k, v in slides.FLOOR.items()}
+        words = " ".join(slides.__doc__.split())
+        self.assertIn(f"never below about {points['headline']} points (headline), {points['support']} points (support line) "
+                      f"or {points['label']} points (label, handle", words)
+
     def test_selftest_without_a_browser_says_what_still_works(self):
         env = mock.patch.dict(os.environ, {"CAROUSEL_BROWSER": str(self.root / "no-browser")})
         env.start()
